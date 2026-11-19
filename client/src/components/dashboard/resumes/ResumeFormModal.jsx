@@ -190,7 +190,9 @@ const ResumeFormModal = ({
 
             {!isImport ? (
               <label className="block">
-                <span className={getLabelClass(isDark)}>{t(copy.noteLabel)}</span>
+                <span className={getLabelClass(isDark)}>
+                  {t(copy.noteLabel)} {t('(Optional)')}
+                </span>
                 <textarea
                   rows={4}
                   name="summary"
