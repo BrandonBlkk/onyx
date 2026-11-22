@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { toast } from 'sonner'
 import Sidebar from '../../components/dashboard/sidebar/Sidebar'
@@ -71,6 +72,7 @@ const resumeSkeletonItems = ['resume-skeleton-1', 'resume-skeleton-2', 'resume-s
 const Resumes = () => {
   const { isDark } = useTheme()
   const { token, user } = useAuth()
+  const navigate = useNavigate()
   const [sortBy, setSortBy] = useState(sortOptions[0])
   const [viewMode, setViewMode] = useState('grid')
   const [searchQuery, setSearchQuery] = useState('')
@@ -263,6 +265,7 @@ const Resumes = () => {
 
         toast.success('Resume created successfully.')
         closeResumeModal()
+        navigate(`/dashboard/resumes/${data._id || data.id}/edit`)
       } catch (error) {
         const message = error.message || 'Unable to create resume right now.'
         setFormError(message)
@@ -371,6 +374,10 @@ const Resumes = () => {
 
   const handleShowResumeDetails = (resume) => {
     setDetailsResume(resume)
+  }
+
+  const handleEditResume = (resume) => {
+    navigate(`/dashboard/resumes/${resume.id}/edit`)
   }
 
   const closeResumeDetails = () => {
@@ -614,6 +621,7 @@ const Resumes = () => {
                         isDark={isDark}
                         viewMode={viewMode}
                         onFavorite={handleFavoriteResume}
+                        onEdit={handleEditResume}
                         isFavoriting={favoritingResumeId === resume.id}
                         onRename={handleRenameResume}
                         onDetails={handleShowResumeDetails}

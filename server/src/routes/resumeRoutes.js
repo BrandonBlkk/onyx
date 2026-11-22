@@ -15,8 +15,8 @@ const router = express.Router();
 router.post('/', authMiddleware, createResume)
 router.post('/:id/favorite', authMiddleware, toggleFavorite)
 router.get('/', authMiddleware, getAllResumes)
-router.get('/:id', authMiddleware, getResumeDetails)
 router.get('/search/:query', authMiddleware, searchResumes)
+router.get('/:id', authMiddleware, getResumeDetails)
 router.put('/:id', authMiddleware, updateResume)
 router.delete('/:id', authMiddleware, deleteResume)
 

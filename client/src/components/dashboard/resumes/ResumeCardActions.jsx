@@ -33,6 +33,7 @@ const ResumeCardActions = ({
   isFavorite = false,
   isFavoriting = false,
   onFavorite,
+  onEdit,
   onRename,
   onDetails,
   onLock,
@@ -56,7 +57,7 @@ const ResumeCardActions = ({
   }`
 
   const menuItems = [
-    { icon: <HoverSwapIcon Icon={Pencil} HoverIcon={PencilLine} />, className: `${menuItemClass}`, label: 'Edit' },
+    { icon: <HoverSwapIcon Icon={Pencil} HoverIcon={PencilLine} />, className: `${menuItemClass}`, label: 'Edit', onClick: onEdit },
     { icon: <HoverSwapIcon Icon={Type} HoverIcon={TextCursorInput} />, className: `${menuItemClass}`, label: 'Rename', onClick: onRename },
     { icon: <HoverSwapIcon Icon={Info} HoverIcon={BadgeInfo} />, className: `${menuItemClass}`, label: 'Details', onClick: onDetails },
     { icon: <HoverSwapIcon Icon={Download} HoverIcon={CloudDownload} />, className: `${menuItemClass}`, label: 'Download' },

@@ -28,6 +28,10 @@ const resumeSchema = new mongoose.Schema(
             type: Boolean,
             default: false,
         },
+        content: {
+            type: mongoose.Schema.Types.Mixed,
+            default: () => ({}),
+        },
     },
     {
         timestamps: true,
