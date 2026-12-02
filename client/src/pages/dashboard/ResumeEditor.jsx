@@ -8,7 +8,13 @@ import PageContentTransition from '../../components/ui/PageContentTransition'
 import { useAuth } from '../../context/useAuth'
 import { useTheme } from '../../context/ThemeContext'
 import { useResumeHistory } from '../../hooks/useResumeHistory'
+import { useUserPreferences } from '../../hooks/useUserPreferences'
 import { validateResumeDraft } from '../../utils/resumeValidation'
+import { EXPORT_FORMATS, buildResumeJson, buildResumeWordHtml, downloadFile, printResumePdf } from '../../utils/resumeExport'
+import { UnsupportedPdfTextError, createResumePdf } from '../../utils/resumePdf'
+import ExportResumeModal from '../../components/dashboard/resumes/ExportResumeModal'
+
+const sameDraft = (first, second) => JSON.stringify(first) === JSON.stringify(second)
 
 const emptyContent = () => ({
   personal: { fullName: '', email: '', phone: '', location: '', website: '' },
@@ -37,15 +43,24 @@ const ResumeEditor = () => {
   const [activeSection, setActiveSection] = useState('details')
   const [editorTab, setEditorTab] = useState('write')
   const [isLoading, setIsLoading] = useState(true)
-  const [isSaving, setIsSaving] = useState(false)
+  const [isManualSaving, setIsManualSaving] = useState(false)
   const [saveStatus, setSaveStatus] = useState('saved')
   const [validationErrors, setValidationErrors] = useState({})
+  const [isExportOpen, setIsExportOpen] = useState(false)
+  const [isExporting, setIsExporting] = useState(false)
+  const { preferences, isLoaded: preferencesLoaded } = useUserPreferences(token)
+  // Until preferences arrive we neither auto-save nor treat saves as automatic.
+  const autoSave = preferencesLoaded && preferences.autoSave !== false
   const draftRef = useRef(draft)
   const savedDraftRef = useRef(draft)
   const saveInFlightRef = useRef(false)
+  const pendingManualSaveRef = useRef(false)
   const saveLatestRef = useRef(null)
+  const autoSaveRef = useRef(autoSave)
+  const articleRef = useRef(null)
 
   useEffect(() => { draftRef.current = draft }, [draft])
+  useEffect(() => { autoSaveRef.current = autoSave }, [autoSave])
   const updateTitle = useCallback((nextTitle) => updateDraft(
     (current) => ({ ...current, title: nextTitle }),
     { type: 'text', key: 'title', getText: (current) => current.title },
@@ -55,8 +70,15 @@ const ResumeEditor = () => {
     history,
   ), [updateDraft])
 
-  const saveLatest = useCallback(async ({ silent = false, requireValid = false } = {}) => {
-    if (saveInFlightRef.current || !token) return false
+  // `manual` marks user-initiated saves (button / Ctrl+S). Only those show the button
+  // loading state, and only when auto-save is off; background saves stay invisible.
+  const saveLatest = useCallback(async ({ silent = false, manual = false } = {}) => {
+    if (!token) return false
+    if (saveInFlightRef.current) {
+      // Don't drop a manual save that collides with a background save; run it afterwards.
+      if (manual) pendingManualSaveRef.current = true
+      return false
+    }
     const snapshot = draftRef.current
     const errors = validateResumeDraft(snapshot)
     setValidationErrors(errors)
@@ -65,13 +87,9 @@ const ResumeEditor = () => {
       if (!silent) toast.error('A resume title is required before saving.')
       return false
     }
-    if (requireValid && Object.keys(errors).length) {
-      setSaveStatus('attention')
-      if (!silent) toast.error('Fix the highlighted resume fields before exporting.')
-      return false
-    }
+    const showButtonLoading = manual && !autoSaveRef.current
     saveInFlightRef.current = true
-    setIsSaving(true)
+    if (showButtonLoading) setIsManualSaving(true)
     setSaveStatus('saving')
     try {
       const response = await fetch(`/onyx/api/v1/resumes/${encodeURIComponent(resumeId)}`, {
@@ -91,9 +109,15 @@ const ResumeEditor = () => {
       return false
     } finally {
       saveInFlightRef.current = false
-      setIsSaving(false)
-      if (JSON.stringify(draftRef.current) !== JSON.stringify(snapshot)) {
+      if (showButtonLoading) setIsManualSaving(false)
+      const changedDuringSave = !sameDraft(draftRef.current, snapshot)
+      if (pendingManualSaveRef.current) {
+        pendingManualSaveRef.current = false
+        window.setTimeout(() => { saveLatestRef.current?.({ manual: true }) }, 0)
+      } else if (changedDuringSave && autoSaveRef.current) {
         window.setTimeout(() => { saveLatestRef.current?.({ silent: true }) }, 0)
+      } else if (changedDuringSave) {
+        setSaveStatus('unsaved')
       }
     }
   }, [resumeId, token])
@@ -129,18 +153,36 @@ const ResumeEditor = () => {
   }, [navigate, resetHistory, resumeId, token, user])
 
   useEffect(() => {
-    if (isLoading || JSON.stringify(draft) === JSON.stringify(savedDraftRef.current)) return
+    if (isLoading) return undefined
+    if (sameDraft(draft, savedDraftRef.current)) {
+      // e.g. undo back to the last saved state
+      setSaveStatus((current) => (current === 'unsaved' || current === 'failed' ? 'saved' : current))
+      return undefined
+    }
     setSaveStatus('unsaved')
+    if (!autoSave) return undefined
     const timer = window.setTimeout(() => { saveLatest({ silent: true }) }, 900)
     return () => window.clearTimeout(timer)
-  }, [draft, isLoading, saveLatest])
+  }, [autoSave, draft, isLoading, saveLatest])
+
+  // Leaving the editor inside the debounce window would otherwise drop the latest edits.
+  useEffect(() => () => {
+    const snapshot = draftRef.current
+    if (!autoSaveRef.current || !token || !snapshot.title.trim() || sameDraft(snapshot, savedDraftRef.current)) return
+    fetch(`/onyx/api/v1/resumes/${encodeURIComponent(resumeId)}`, {
+      method: 'PUT',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ title: snapshot.title.trim(), summary: snapshot.content.summary.trim(), content: snapshot.content }),
+    }).catch(() => {})
+  }, [resumeId, token])
 
   useEffect(() => {
     const handleKeyDown = (event) => {
       if (!(event.ctrlKey || event.metaKey)) return
       if (event.key.toLowerCase() === 'z') { event.preventDefault(); event.shiftKey ? redo() : undo() }
       if (event.key.toLowerCase() === 'y') { event.preventDefault(); redo() }
-      if (event.key.toLowerCase() === 's') { event.preventDefault(); saveLatest() }
+      if (event.key.toLowerCase() === 's') { event.preventDefault(); saveLatest({ manual: true }) }
     }
     const warnBeforeLeaving = (event) => {
       if (JSON.stringify(draftRef.current) === JSON.stringify(savedDraftRef.current)) return
@@ -173,8 +215,46 @@ const ResumeEditor = () => {
     setPreviewZoom((current) => Math.min(150, Math.max(50, current + (event.deltaY < 0 ? 10 : -10))))
   }
 
-  const saveResume = () => saveLatest()
-  const exportResume = async () => { if (await saveLatest({ requireValid: true })) window.print() }
+  const saveResume = () => saveLatest({ manual: true })
+  const openExport = () => {
+    const errors = validateResumeDraft(draftRef.current)
+    setValidationErrors(errors)
+    if (Object.keys(errors).length) {
+      setEditorTab('write')
+      toast.error('Fix the highlighted resume fields before exporting.')
+      return
+    }
+    setIsExportOpen(true)
+  }
+  const exportResume = async ({ format, baseName, fileName }) => {
+    setIsExporting(true)
+    try {
+      // Export never forces a save when auto-save is off; with it on, flush pending edits first.
+      if (autoSaveRef.current && !sameDraft(draftRef.current, savedDraftRef.current)) await saveLatest({ silent: true })
+      const snapshot = draftRef.current
+      let data
+      if (format === 'pdf') data = await createResumePdf(articleRef.current, { title: snapshot.title.trim() || baseName })
+      else data = format === 'word' ? buildResumeWordHtml(snapshot) : buildResumeJson(snapshot)
+      downloadFile(data, EXPORT_FORMATS[format].mime, fileName)
+      setIsExportOpen(false)
+      toast.success(`Downloaded ${fileName}`)
+    } catch (error) {
+      if (error instanceof UnsupportedPdfTextError) {
+        // The built-in PDF fonts can't show e.g. Myanmar script; the browser's own PDF printer can.
+        setIsExportOpen(false)
+        toast.info(`This resume uses characters that need the browser's PDF printer. Choose "Save as PDF" in the print dialog.`)
+        try {
+          await printResumePdf(articleRef.current, baseName)
+        } catch (printError) {
+          toast.error(printError.message || 'Unable to export your resume.')
+        }
+        return
+      }
+      toast.error(error.message || 'Unable to export your resume.')
+    } finally {
+      setIsExporting(false)
+    }
+  }
 
   if (isLoading) return <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className={`flex min-h-screen items-center justify-center ${isDark ? 'bg-zinc-950 text-zinc-400' : 'bg-slate-50 text-slate-500'}`}><div className="flex flex-col items-center gap-3 text-sm"><span className="h-7 w-7 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />Loading resume editor…</div></motion.div>
   return (
@@ -187,42 +267,47 @@ const ResumeEditor = () => {
           <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div><Link to="/dashboard/resumes" className={`inline-flex items-center gap-1 text-xs ${isDark ? 'text-zinc-400 hover:text-zinc-100' : 'text-slate-600 hover:text-slate-950'}`}><ChevronLeft className="h-4 w-4" /> All resumes</Link><h1 className="mt-1 text-xl font-semibold tracking-tight">Resume editor</h1></div>
             <div className="flex items-center gap-2">
-              <span role="status" className={`hidden text-xs sm:inline ${saveStatus === 'failed' ? 'text-rose-500' : saveStatus === 'attention' ? 'text-amber-600' : isDark ? 'text-zinc-400' : 'text-slate-500'}`}>{saveStatus === 'saving' ? 'Saving…' : saveStatus === 'failed' ? 'Save failed' : saveStatus === 'attention' ? 'Saved with checks' : saveStatus === 'unsaved' ? 'Unsaved changes' : 'Saved'}</span>
+              <span role="status" title={preferencesLoaded ? `Auto-save is ${autoSave ? 'on' : 'off'} (change it in Settings → Preferences)` : undefined} className={`hidden text-xs sm:inline ${saveStatus === 'failed' ? 'text-rose-500' : saveStatus === 'attention' ? 'text-amber-600' : isDark ? 'text-zinc-400' : 'text-slate-500'}`}>{saveStatus === 'saving' ? 'Saving…' : saveStatus === 'failed' ? 'Save failed' : saveStatus === 'attention' ? 'Saved with checks' : saveStatus === 'unsaved' ? 'Unsaved changes' : 'Saved'}{preferencesLoaded && !autoSave ? ' · Auto-save off' : ''}</span>
               <div className={`hidden items-center gap-1 rounded-md border p-1 sm:flex ${isDark ? 'border-zinc-700' : 'border-slate-300'}`} aria-label="Editing history">
                 <button type="button" onClick={undo} disabled={!canUndo} aria-label="Undo (Ctrl+Z)" className="rounded p-1 disabled:opacity-35"><Undo2 className="h-4 w-4" /></button>
                 <button type="button" onClick={redo} disabled={!canRedo} aria-label="Redo (Ctrl+Y)" className="rounded p-1 disabled:opacity-35"><Redo2 className="h-4 w-4" /></button>
               </div>
               <button
                 type="button"
-                onClick={exportResume}
+                onClick={openExport}
+                aria-haspopup="dialog"
                 className={`inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium cursor-pointer ${
                   isDark
                     ? 'border-zinc-700 text-zinc-200 hover:bg-zinc-900'
                     : 'border-slate-300 text-slate-700 hover:bg-white'
                 }`}
               >
-                <Download className="h-4 w-4" /> Export PDF
+                <Download className="h-4 w-4" /> Export
               </button>
               <button
                 type="button"
                 onClick={saveResume}
-                disabled={isSaving}
+                disabled={isManualSaving}
+                aria-busy={isManualSaving}
                 className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition disabled:opacity-60 cursor-pointer ${
                   isDark ? 'bg-white text-zinc-900' : 'bg-slate-900 text-white'
                 }`}
               >
-                <Save className="h-4 w-4" /> {isSaving ? 'Saving...' : 'Save resume'}
+                {isManualSaving ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" /> : <Save className="h-4 w-4" />} {isManualSaving ? 'Saving...' : 'Save resume'}
               </button>
             </div>
           </header>
           <div className="min-h-0 flex-1">
             <section className={`flex h-full min-w-0 flex-col rounded-lg border p-3 sm:p-6 ${isDark ? 'border-zinc-800 bg-zinc-900/30' : 'border-slate-200 bg-slate-100/70'}`} aria-label="A4 resume preview">
               <div className="mb-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-1 text-xs"><span className={isDark ? 'text-zinc-400' : 'text-slate-500'}>Live preview</span><EditorTabs activeTab={editorTab} onChange={setEditorTab} isDark={isDark} /><div className="flex items-center justify-end gap-2"><div className={`flex items-center rounded-md border ${isDark ? 'border-zinc-700' : 'border-slate-300'}`}><button type="button" onClick={() => setPreviewZoom((current) => Math.max(50, current - 10))} disabled={previewZoom <= 50} aria-label="Zoom out" className="p-1 disabled:opacity-40"><Minus className="h-3.5 w-3.5 cursor-pointer" /></button><span className="min-w-11 text-center">{previewZoom}%</span><button type="button" onClick={() => setPreviewZoom((current) => Math.min(150, current + 10))} disabled={previewZoom >= 150} aria-label="Zoom in" className="p-1 disabled:opacity-40"><Plus className="h-3.5 w-3.5 cursor-pointer" /></button></div><span className={`rounded-full border px-2 py-0.5 ${isDark ? 'border-zinc-700 text-zinc-400' : 'border-slate-300 text-slate-500'}`}>A4</span></div></div>
-              <div className="min-h-0 flex-1 overflow-auto p-2" onWheel={handlePreviewWheel}><div className="origin-top transition-transform duration-150" style={{ transform: `scale(${previewZoom / 100})` }}><div className="relative mx-auto w-full max-w-155"><ResumeDocument title={title} content={content} /><PreviewInteractionOverlay activeSection={activeSection} onSelect={selectSection} /></div></div></div>
+              <div className="min-h-0 flex-1 overflow-auto p-2" onWheel={handlePreviewWheel}><div data-preview-zoom className="origin-top transition-transform duration-150" style={{ transform: `scale(${previewZoom / 100})` }}><div className="relative mx-auto w-full max-w-155"><ResumeDocument articleRef={articleRef} title={title} content={content} /><PreviewInteractionOverlay activeSection={activeSection} onSelect={selectSection} /></div></div></div>
             </section>
           </div>
         </main>
       </PageContentTransition>
+      <AnimatePresence>
+        {isExportOpen ? <ExportResumeModal isDark={isDark} resumeTitle={title} isExporting={isExporting} onClose={() => setIsExportOpen(false)} onExport={exportResume} /> : null}
+      </AnimatePresence>
     </motion.div>
   )
 }
@@ -303,13 +388,16 @@ const ShareEditor = ({ isDark, resumeId }) => {
 
 const EditList = ({ list, listName, errors, fields, onAdd, onChange, onRemove, inputClass, labelClass }) => <div><button type="button" onClick={onAdd} className="inline-flex items-center gap-1 text-xs text-accent-500"><Plus className="h-3.5 w-3.5" /> Add</button><div className="mt-3 space-y-3">{list.map((item, index) => <div key={index} className="rounded-md border border-zinc-800/50 p-3"><div className="space-y-2">{fields.map(([field, label]) => <label key={field} className={labelClass}>{label}{field === 'description' ? <textarea value={item[field] || ''} onChange={(event) => onChange(index, field, event.target.value)} rows="3" className={inputClass} /> : <input type={field.endsWith('Date') ? 'month' : 'text'} value={item[field] || ''} onChange={(event) => onChange(index, field, event.target.value)} className={inputClass} />}</label>)}</div>{errors[`${listName}-${index}`] || errors[`${listName}-dates-${index}`] ? <p className="mt-2 text-xs text-rose-500">{errors[`${listName}-${index}`] || errors[`${listName}-dates-${index}`]}</p> : null}<button type="button" onClick={() => onRemove(index)} className="mt-3 inline-flex items-center gap-1 text-xs text-rose-500"><Trash2 className="h-3 w-3" /> Remove</button></div>)}</div></div>
 
-const ResumeDocument = ({ title, content }) => {
+// Font sizes use container query units (relative to the article's content box) so the
+// document scales as one unit: the PDF export is the same layout at A4 size. The cqw
+// values equal the previous desktop sizes at the 620px design width.
+const ResumeDocument = ({ title, content, articleRef }) => {
   const { personal, headline, summary, experience, education, skills } = content
   const contactDetails = [personal.email, personal.phone, personal.location, personal.website].filter(Boolean)
-  return <article data-resume-preview style={{ aspectRatio: '210 / 297' }} className="mx-auto w-full max-w-155 overflow-hidden bg-white p-[7%] text-slate-800 shadow-xl shadow-slate-950/15" aria-label={`${title || 'Resume'} A4 preview`}><header className="border-b-2 border-slate-800 pb-[3%] text-center"><h2 className="text-[clamp(1.2rem,3vw,2rem)] font-bold tracking-tight">{personal.fullName || 'Your name'}</h2>{headline ? <p className="mt-1 text-[clamp(0.55rem,1.2vw,0.8rem)] font-medium uppercase tracking-[0.16em] text-slate-600">{headline}</p> : null}{contactDetails.length ? <p className="mt-2 flex flex-wrap justify-center gap-x-2 text-[clamp(0.45rem,1vw,0.65rem)] text-slate-500">{contactDetails.map((item) => <span key={item}>{item}</span>)}</p> : null}</header><div className="mt-[4%] space-y-[3%] text-[clamp(0.48rem,1vw,0.68rem)] leading-relaxed"><PreviewSection title="Profile">{summary || 'Add a professional summary from the editing sidebar.'}</PreviewSection>{experience.length ? <PreviewSection title="Experience">{experience.map((item, index) => <div key={index} className="mb-2"><div className="flex justify-between gap-2 font-semibold"><span>{item.role || 'Role'}{item.company ? ` · ${item.company}` : ''}</span><span className="shrink-0 font-normal text-slate-500">{[item.startDate, item.endDate].filter(Boolean).join(' – ')}</span></div>{item.description ? <p className="text-slate-600">{item.description}</p> : null}</div>)}</PreviewSection> : null}{education.length ? <PreviewSection title="Education">{education.map((item, index) => <div key={index} className="mb-1"><span className="font-semibold">{item.degree || 'Degree'}</span>{item.school ? ` · ${item.school}` : ''}<span className="float-right text-slate-500">{[item.startDate, item.endDate].filter(Boolean).join(' – ')}</span></div>)}</PreviewSection> : null}{skills.length ? <PreviewSection title="Skills">{skills.join(' · ')}</PreviewSection> : null}</div></article>
+  return <article ref={articleRef} data-resume-preview style={{ aspectRatio: '210 / 297' }} className="@container mx-auto w-full max-w-155 overflow-hidden bg-white p-[7%] text-slate-800 shadow-xl shadow-slate-950/15" aria-label={`${title || 'Resume'} A4 preview`}><header className="border-b-2 border-slate-800 pb-[3%] text-center"><h2 className="text-[6cqw] font-bold tracking-tight">{personal.fullName || 'Your name'}</h2>{headline ? <p className="mt-1 text-[2.4cqw] font-medium uppercase tracking-[0.16em] text-slate-600">{headline}</p> : null}{contactDetails.length ? <p className="mt-2 flex flex-wrap justify-center gap-x-2 text-[1.95cqw] text-slate-500">{contactDetails.map((item) => <span key={item}>{item}</span>)}</p> : null}</header><div className="mt-[4%] space-y-[3%] text-[2.04cqw] leading-relaxed"><PreviewSection title="Profile" exportExclude={!summary}>{summary || 'Add a professional summary from the editing sidebar.'}</PreviewSection>{experience.length ? <PreviewSection title="Experience">{experience.map((item, index) => <div key={index} className="mb-2"><div className="flex justify-between gap-2 font-semibold"><span>{item.role || 'Role'}{item.company ? ` · ${item.company}` : ''}</span><span className="shrink-0 font-normal text-slate-500">{[item.startDate, item.endDate].filter(Boolean).join(' – ')}</span></div>{item.description ? <p className="text-slate-600">{item.description}</p> : null}</div>)}</PreviewSection> : null}{education.length ? <PreviewSection title="Education">{education.map((item, index) => <div key={index} className="mb-1"><span className="font-semibold">{item.degree || 'Degree'}</span>{item.school ? ` · ${item.school}` : ''}<span className="float-right text-slate-500">{[item.startDate, item.endDate].filter(Boolean).join(' – ')}</span></div>)}</PreviewSection> : null}{skills.length ? <PreviewSection title="Skills">{skills.join(' · ')}</PreviewSection> : null}</div></article>
 }
 
-const PreviewSection = ({ title, sectionId, active, onClick, children }) => <section onClick={() => onClick?.(sectionId)} className={`cursor-pointer rounded-sm transition-shadow ${active ? 'ring-2 ring-accent-500/50' : ''}`}><h3 className="mb-1 border-b border-slate-300 pb-0.5 text-[0.85em] font-bold uppercase tracking-[0.14em] text-slate-700">{title}</h3><div>{children}</div></section>
+const PreviewSection = ({ title, sectionId, active, onClick, exportExclude = false, children }) => <section data-export-exclude={exportExclude ? '' : undefined} onClick={() => onClick?.(sectionId)} className={`cursor-pointer rounded-sm transition-shadow ${active ? 'ring-2 ring-accent-500/50' : ''}`}><h3 className="mb-1 border-b border-slate-300 pb-0.5 text-[0.85em] font-bold uppercase tracking-[0.14em] text-slate-700">{title}</h3><div>{children}</div></section>
 
 const PreviewInteractionOverlay = ({ activeSection, onSelect }) => {
   const sections = [
