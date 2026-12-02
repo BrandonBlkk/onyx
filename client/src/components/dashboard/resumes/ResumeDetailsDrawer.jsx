@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { ChevronDown, FileText, Folder, Lock, Unlock, X } from 'lucide-react'
+import { Lock, Unlock, X } from 'lucide-react'
 import { useLanguage } from '../../../context/LanguageContext'
 import ResumePreview from './ResumePreview'
 

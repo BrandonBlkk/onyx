@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { toast } from 'sonner'
 import ProfileField from './ProfileField'
 import { profileFields } from './profileData'
-import { useAuth } from '../../../context/AuthContext'
+import { useAuth } from '../../../context/useAuth'
 import { useLanguage } from '../../../context/LanguageContext'
 
 const ProfileForm = ({ isDark }) => {

@@ -13,7 +13,7 @@ import SectionHeader from '../../components/dashboard/resumes/SectionHeader'
 import PageContentTransition from '../../components/ui/PageContentTransition'
 import { actionCards, sortOptions } from '../../components/dashboard/resumes/resumeData'
 import { pageNoiseClass } from '../../components/dashboard/resumes/resumeStyles'
-import { useAuth } from '../../context/AuthContext'
+import { useAuth } from '../../context/useAuth'
 import { useTheme } from '../../context/ThemeContext'
 
 const layoutSwitchTransition = {
@@ -94,9 +94,11 @@ const Resumes = () => {
 
   useEffect(() => {
     if (!token) {
-      setResumeItems([])
-      setIsLoadingResumes(false)
-      return
+      const clearResumes = window.setTimeout(() => {
+        setResumeItems([])
+        setIsLoadingResumes(false)
+      }, 0)
+      return () => window.clearTimeout(clearResumes)
     }
 
     const controller = new AbortController()
