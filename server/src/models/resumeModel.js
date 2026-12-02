@@ -13,7 +13,7 @@ const resumeSchema = new mongoose.Schema(
         },
         summary: {
             type: String,
-            required: true,
+            default: '',
         },
         file: {
             type: String,
@@ -27,6 +27,10 @@ const resumeSchema = new mongoose.Schema(
         locked: {
             type: Boolean,
             default: false,
+        },
+        content: {
+            type: mongoose.Schema.Types.Mixed,
+            default: () => ({}),
         },
     },
     {

@@ -10,10 +10,16 @@ import { useLanguage } from '../../../context/LanguageContext'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
-const ResumeCard = ({ item, isDark, viewMode, onFavorite, onRename, onDetails, onLock, onDelete, isLocking, isFavoriting }) => {
+const ResumeCard = ({ item, isDark, viewMode, onFavorite, onEdit, onRename, onDetails, onLock, onDelete, isLocking, isFavoriting }) => {
   const { t } = useLanguage()
   const [isShaking, setIsShaking] = useState(false)
+  const [isOpening, setIsOpening] = useState(false)
   const handleFavorite = () => onFavorite?.(item)
+  const handleEdit = () => {
+    if (isOpening) return
+    setIsOpening(true)
+    window.setTimeout(() => onEdit?.(item), 150)
+  }
   const handleRename = () => onRename?.(item)
   const handleDetails = () => onDetails?.(item)
   const handleLock = () => onLock?.(item)
@@ -30,8 +36,9 @@ const ResumeCard = ({ item, isDark, viewMode, onFavorite, onRename, onDetails, o
   if (viewMode === 'list') {
     return (
       <article
-        className={`group relative grid overflow-hidden rounded-md border backdrop-blur-xl sm:grid-cols-2 cursor-pointer ${isShaking ? 'animate-resume-shake' : ''} ${getInteractivePanelClass(isDark)}`}
+        className={`group relative grid overflow-hidden rounded-md border backdrop-blur-xl sm:grid-cols-2 cursor-pointer transition-opacity duration-150 ${isShaking ? 'animate-resume-shake' : ''} ${isOpening ? 'opacity-50' : ''} ${getInteractivePanelClass(isDark)}`}
         onAnimationEnd={() => setIsShaking(false)}
+        onClick={handleEdit}
       >
         <div
           className={`absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100 ${
@@ -45,6 +52,7 @@ const ResumeCard = ({ item, isDark, viewMode, onFavorite, onRename, onDetails, o
           isFavorite={item.favorite}
           isFavoriting={isFavoriting}
           onFavorite={handleFavorite}
+          onEdit={handleEdit}
           onRename={handleRename}
           onDetails={handleDetails}
           onLock={handleLock}
@@ -85,8 +93,9 @@ const ResumeCard = ({ item, isDark, viewMode, onFavorite, onRename, onDetails, o
 
   return (
     <article
-      className={`group relative overflow-hidden rounded-md border backdrop-blur-xl hover:-translate-y-0.5 cursor-pointer ${isShaking ? 'animate-resume-shake' : ''} ${getInteractivePanelClass(isDark)}`}
+      className={`group relative overflow-hidden rounded-md border backdrop-blur-xl hover:-translate-y-0.5 cursor-pointer transition-opacity duration-150 ${isShaking ? 'animate-resume-shake' : ''} ${isOpening ? 'opacity-50' : ''} ${getInteractivePanelClass(isDark)}`}
       onAnimationEnd={() => setIsShaking(false)}
+      onClick={handleEdit}
     >
       <div
         className={`absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100 ${
@@ -100,6 +109,7 @@ const ResumeCard = ({ item, isDark, viewMode, onFavorite, onRename, onDetails, o
         isFavorite={item.favorite}
         isFavoriting={isFavoriting}
         onFavorite={handleFavorite}
+        onEdit={handleEdit}
         onRename={handleRename}
         onDetails={handleDetails}
         onLock={handleLock}

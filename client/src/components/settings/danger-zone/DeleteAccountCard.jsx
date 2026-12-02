@@ -3,7 +3,7 @@ import { Trash2 } from 'lucide-react'
 import { deleteAccountConfig } from './dangerZoneData'
 import DangerZonePanel from './DangerZonePanel'
 import { useLanguage } from '../../../context/LanguageContext'
-import { useAuth } from '../../../context/AuthContext'
+import { useAuth } from '../../../context/useAuth'
 import { toast } from 'sonner'
 
 const  DeleteAccountCard = ({ isDark }) => {

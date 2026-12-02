@@ -7,7 +7,7 @@ import {
 import PreferencesSection from './PreferencesSection'
 import PreferencesSelectField from './PreferencesSelectField'
 import PreferencesToggleField from './PreferencesToggleField'
-import { useAuth } from '../../../context/AuthContext'
+import { useAuth } from '../../../context/useAuth'
 import { useLanguage } from '../../../context/LanguageContext'
 
 const buildDefaultPreferences = (theme) => ({

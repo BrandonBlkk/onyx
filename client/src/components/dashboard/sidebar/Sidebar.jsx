@@ -11,7 +11,7 @@ import { useLanguage } from '../../../context/LanguageContext'
 const isDesktopViewport = () =>
   typeof window !== 'undefined' && window.innerWidth >= 1024
 
-const Sidebar = ({ isDark }) => {
+const Sidebar = ({ isDark, children, isEditor = false }) => {
   const { t } = useLanguage()
   const [mobileOpen, setMobileOpen] = useState(false)
 
@@ -92,15 +92,18 @@ const Sidebar = ({ isDark }) => {
       </div>
     </div>
   )
-  const sidebarContent = (
+  const sidebarContent = children ? (
     <>
       {headerContent}
-
+      <div className="flex-1 overflow-y-auto px-4 py-5">{children}</div>
+    </>
+  ) : (
+    <>
+      {headerContent}
       <div className="flex-1 space-y-7 px-4 py-6">
         <SidebarSection title="App" items={appLinks} isDark={isDark} onNavigate={closeMobileMenu} />
         <SidebarSection title="Settings" items={settingsLinks} isDark={isDark} onNavigate={closeMobileMenu} />
       </div>
-
       <SidebarFooter isDark={isDark} />
     </>
   )
@@ -118,7 +121,7 @@ const Sidebar = ({ isDark }) => {
       </div>
 
       <aside
-        className={`relative hidden overflow-hidden border-b backdrop-blur-xl lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-65 lg:border-r lg:border-b-0 ${panelClass}`}
+        className={`relative hidden overflow-hidden border-b backdrop-blur-xl lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex ${isEditor ? 'lg:w-80' : 'lg:w-65'} lg:border-r lg:border-b-0 ${panelClass}`}
       >
         <div
           className={`pointer-events-none absolute left-6 top-6 h-24 w-24 rounded-full blur-3xl ${
