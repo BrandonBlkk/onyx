@@ -96,7 +96,7 @@ const ExportResumeModal = ({ isDark, resumeTitle, isExporting = false, onClose, 
               <span className={`mt-1.5 block text-[11px] ${getSubtleTextClass(isDark)}`}>Only changes the downloaded file name — your resume title stays the same. Leave empty to use the resume title.</span>
             </label>
 
-            <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+            <div className="flex flex-col gap-2 sm:flex-row sm:justify-end select-none">
               <button type="button" onClick={onClose} disabled={isExporting} className={secondaryButtonClass}>Cancel</button>
               <button type="submit" disabled={isExporting} className={primaryButtonClass}>
                 {isExporting ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" /> : <Download className="h-4 w-4" />}

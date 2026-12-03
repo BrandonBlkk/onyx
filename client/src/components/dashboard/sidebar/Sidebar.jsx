@@ -97,7 +97,7 @@ const Sidebar = ({ isDark, children, isEditor = false, width, resizeHandleProps,
   const sidebarContent = children ? (
     <>
       {headerContent}
-      <div className="flex-1 overflow-y-auto px-4 py-5">{children}</div>
+      <div className="scrollbar-thin flex-1 overflow-y-auto px-4 py-5">{children}</div>
     </>
   ) : (
     <>

@@ -278,17 +278,17 @@ const ResumeEditor = () => {
                 type="button"
                 onClick={openExport}
                 aria-haspopup="dialog"
-                className={`inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium cursor-pointer ${
+                className={`inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium cursor-pointer select-none ${
                   isDark
                     ? 'border-zinc-700 text-zinc-200 hover:bg-zinc-900'
                     : 'border-slate-300 text-slate-700 hover:bg-white'
                 }`}
               >
-                <Download className="h-4 w-4" /> Export
+                <Download className="h-4 w-4" /> Export resume
               </button>
 
               {
-                preferences.autoSave != false && 
+                preferences.autoSave == false && 
                 (
                   <button
                     type="button"
@@ -307,7 +307,7 @@ const ResumeEditor = () => {
           </header>
           <div className="min-h-0 flex-1">
             <section className={`flex h-full min-w-0 flex-col rounded-lg border p-3 sm:p-6 ${isDark ? 'border-zinc-800 bg-zinc-900/30' : 'border-slate-200 bg-slate-100/70'}`} aria-label="A4 resume preview">
-              <div className="mb-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-1 text-xs"><span className={isDark ? 'text-zinc-400' : 'text-slate-500'}>Live preview</span><EditorTabs activeTab={editorTab} onChange={setEditorTab} isDark={isDark} /><div className="flex items-center justify-end gap-2"><div className={`flex items-center rounded-md border ${isDark ? 'border-zinc-700' : 'border-slate-300'}`}><button type="button" onClick={() => setPreviewZoom((current) => Math.max(50, current - 10))} disabled={previewZoom <= 50} aria-label="Zoom out" className="p-1 disabled:opacity-40"><Minus className="h-3.5 w-3.5 cursor-pointer" /></button><span className="min-w-11 text-center">{previewZoom}%</span><button type="button" onClick={() => setPreviewZoom((current) => Math.min(150, current + 10))} disabled={previewZoom >= 150} aria-label="Zoom in" className="p-1 disabled:opacity-40"><Plus className="h-3.5 w-3.5 cursor-pointer" /></button></div><span className={`rounded-full border px-2 py-0.5 ${isDark ? 'border-zinc-700 text-zinc-400' : 'border-slate-300 text-slate-500'}`}>A4</span></div></div>
+              <div className="mb-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-1 text-xs"><span className={isDark ? 'text-zinc-400' : 'text-slate-500'}>Live preview</span><EditorTabs activeTab={editorTab} onChange={setEditorTab} isDark={isDark} /><div className="flex items-center justify-end gap-2"><div className={`flex items-center rounded-md border ${isDark ? 'border-zinc-700' : 'border-slate-300'}`}><button type="button" onClick={() => setPreviewZoom((current) => Math.max(50, current - 10))} disabled={previewZoom <= 50} aria-label="Zoom out" className="p-1 disabled:opacity-40"><Minus className="h-3.5 w-3.5 cursor-pointer" /></button><span className="min-w-11 text-center">{previewZoom}%</span><button type="button" onClick={() => setPreviewZoom((current) => Math.min(150, current + 10))} disabled={previewZoom >= 150} aria-label="Zoom in" className="p-1 disabled:opacity-40"><Plus className="h-3.5 w-3.5 cursor-pointer" /></button></div><span className={`rounded-full border px-2 py-0.5 select-none ${isDark ? 'border-zinc-700 text-zinc-400' : 'border-slate-300 text-slate-500'}`}>A4</span></div></div>
               <div className="min-h-0 flex-1 overflow-auto p-2" onWheel={handlePreviewWheel}><div data-preview-zoom className="origin-top transition-transform duration-150" style={{ transform: `scale(${previewZoom / 100})` }}><div className="relative mx-auto w-full max-w-155"><ResumeDocument articleRef={articleRef} title={title} content={content} /><PreviewInteractionOverlay activeSection={activeSection} onSelect={selectSection} /></div></div></div>
             </section>
           </div>
@@ -320,7 +320,7 @@ const ResumeEditor = () => {
   )
 }
 
-const EditorTabs = ({ activeTab, onChange, isDark }) => <nav aria-label="Resume editor mode" className={`flex items-center rounded-md border p-1.5 ${isDark ? 'border-zinc-700 bg-zinc-900' : 'border-slate-300 bg-white'}`}>{[['write', 'Write'], ['design', 'Design'], ['ats', 'ATS'], ['share', 'Share']].map(([id, label]) => <button key={id} type="button" onClick={() => onChange(id)} className={`rounded-md px-2 py-1 font-medium transition-colors cursor-pointer ${activeTab === id ? (isDark ? 'bg-zinc-700 text-white' : 'bg-slate-900 text-white') : (isDark ? 'text-zinc-400 hover:text-zinc-100' : 'text-slate-500 hover:text-slate-900')}`}>{label}</button>)}</nav>
+const EditorTabs = ({ activeTab, onChange, isDark }) => <nav aria-label="Resume editor mode" className={`flex items-center rounded-md border p-1.5 select-none ${isDark ? 'border-zinc-700 bg-zinc-900' : 'border-slate-300 bg-white'}`}>{[['write', 'Write'], ['design', 'Design'], ['ats', 'ATS'], ['share', 'Share']].map(([id, label]) => <button key={id} type="button" onClick={() => onChange(id)} className={`rounded-md px-2 py-1 font-medium transition-colors cursor-pointer ${activeTab === id ? (isDark ? 'bg-zinc-700 text-white' : 'bg-slate-900 text-white') : (isDark ? 'text-zinc-400 hover:text-zinc-100' : 'text-slate-500 hover:text-slate-900')}`}>{label}</button>)}</nav>
 
 const EditorFields = ({ title, content, skill, isDark, activeSection, editorTab, resumeId, errors, onActivate, onTitleChange, onPersonalChange, onContentChange, onListChange, onListAdd, onListRemove, onSkillChange, onSkillAdd }) => {
   const inputClass = `mt-1 w-full rounded-md border px-3 py-2 text-sm outline-none ${isDark ? 'border-zinc-800 bg-zinc-900 text-zinc-100 focus:border-zinc-600' : 'border-slate-300 bg-white text-slate-950 focus:border-slate-500'}`
