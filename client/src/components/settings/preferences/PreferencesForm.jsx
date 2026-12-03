@@ -30,6 +30,8 @@ const PreferencesForm = ({ isDark, theme, setTheme }) => {
   const setLanguageRef = useRef(setLanguage)
   const tRef = useRef(t)
   const [preferences, setPreferences] = useState(() => buildDefaultPreferences(theme))
+  // Saving before the server values arrive would overwrite them with local defaults.
+  const [hasLoaded, setHasLoaded] = useState(false)
   const resolvedPreferences = useMemo(
     () => ({
       ...preferences,
@@ -73,6 +75,7 @@ const PreferencesForm = ({ isDark, theme, setTheme }) => {
 
         isInitialServerSyncRef.current = true
         setPreferences((prev) => ({ ...prev, ...data.preferences }))
+        setHasLoaded(true)
 
         if (data.preferences.theme === 'light' || data.preferences.theme === 'dark') {
           setThemeRef.current(data.preferences.theme)
@@ -87,6 +90,9 @@ const PreferencesForm = ({ isDark, theme, setTheme }) => {
         }
 
         toast.error(tRef.current(error.message || 'Unable to load preferences right now.'))
+        // Still allow the user's own edits to be saved; skip the sync this triggers.
+        isInitialServerSyncRef.current = true
+        setHasLoaded(true)
       }
     }
 
@@ -96,6 +102,10 @@ const PreferencesForm = ({ isDark, theme, setTheme }) => {
   }, [token])
 
   useEffect(() => {
+    if (!hasLoaded) {
+      return
+    }
+
     if (isInitialServerSyncRef.current) {
       isInitialServerSyncRef.current = false
       return
@@ -136,7 +146,7 @@ const PreferencesForm = ({ isDark, theme, setTheme }) => {
       window.clearTimeout(timeoutId)
       controller.abort()
     }
-  }, [resolvedPreferences, token, t])
+  }, [hasLoaded, resolvedPreferences, token, t])
 
   const handleSelectChange = (name, value) => {
     setPreferences((prev) => ({ ...prev, [name]: value }))
