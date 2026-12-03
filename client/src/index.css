@@ -34,6 +34,29 @@
     scrollbar-color: #3f3f46 transparent;
   }
 
+  @supports selector(::-webkit-scrollbar) {
+    .scrollbar-thin {
+      scrollbar-width: auto;
+      scrollbar-color: auto;
+    }
+  }
+
+  .scrollbar-thin::-webkit-scrollbar {
+    height: 2px;
+    width: 4px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+    margin-block: 12px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background-color: #3f3f46;
+    height: 2px;
+    border-radius: 9999px;
+  }
+
   ::selection {
     background: oklch(0.55 0.18 252 / 0.4);
     color: #fafafa;
