@@ -11,7 +11,8 @@ import { useLanguage } from '../../../context/LanguageContext'
 const isDesktopViewport = () =>
   typeof window !== 'undefined' && window.innerWidth >= 1024
 
-const Sidebar = ({ isDark, children, isEditor = false }) => {
+// `width` and `resizeHandleProps` (from useResizableWidth) make the desktop editor sidebar resizable.
+const Sidebar = ({ isDark, children, isEditor = false, width, resizeHandleProps, isResizing = false }) => {
   const { t } = useLanguage()
   const [mobileOpen, setMobileOpen] = useState(false)
 
@@ -39,6 +40,7 @@ const Sidebar = ({ isDark, children, isEditor = false }) => {
     }
   }, [mobileOpen])
 
+  const isResizable = isEditor && Number.isFinite(width)
   const closeMobileMenu = () => setMobileOpen(false)
   const toggleMobileMenu = () => setMobileOpen((prev) => !prev)
   const panelClass = isDark
@@ -121,7 +123,9 @@ const Sidebar = ({ isDark, children, isEditor = false }) => {
       </div>
 
       <aside
-        className={`relative hidden overflow-hidden border-b backdrop-blur-xl lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex ${isEditor ? 'lg:w-80' : 'lg:w-65'} lg:border-r lg:border-b-0 ${panelClass}`}
+        id={isResizable ? 'dashboard-editor-sidebar' : undefined}
+        style={isResizable ? { width } : undefined}
+        className={`relative hidden overflow-hidden border-b backdrop-blur-xl lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex ${isResizable ? '' : isEditor ? 'lg:w-80' : 'lg:w-65'} lg:border-r lg:border-b-0 ${panelClass}`}
       >
         <div
           className={`pointer-events-none absolute left-6 top-6 h-24 w-24 rounded-full blur-3xl ${
@@ -133,6 +137,22 @@ const Sidebar = ({ isDark, children, isEditor = false }) => {
           {sidebarContent}
         </div>
       </aside>
+
+      {isResizable ? (
+        <div
+          {...resizeHandleProps}
+          aria-label={t('Resize sidebar')}
+          aria-controls="dashboard-editor-sidebar"
+          title={t('Drag to resize. Double-click to reset.')}
+          style={{ left: width - 4 }}
+          className="group fixed inset-y-0 z-40 hidden w-2 cursor-col-resize touch-none outline-none lg:block"
+        >
+          <span
+            aria-hidden="true"
+            className={`absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 transition-colors duration-150 group-hover:bg-accent-500/30 group-focus-visible:bg-accent-500 ${isResizing ? 'bg-accent-500' : 'bg-transparent'}`}
+          />
+        </div>
+      ) : null}
 
       <AnimatePresence>
         {mobileOpen ? (

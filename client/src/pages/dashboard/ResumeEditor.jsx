@@ -9,6 +9,7 @@ import { useAuth } from '../../context/useAuth'
 import { useTheme } from '../../context/ThemeContext'
 import { useResumeHistory } from '../../hooks/useResumeHistory'
 import { useUserPreferences } from '../../hooks/useUserPreferences'
+import { useResizableWidth } from '../../hooks/useResizableWidth'
 import { validateResumeDraft } from '../../utils/resumeValidation'
 import { EXPORT_FORMATS, buildResumeJson, buildResumeWordHtml, downloadFile, printResumePdf } from '../../utils/resumeExport'
 import { UnsupportedPdfTextError, createResumePdf } from '../../utils/resumePdf'
@@ -58,6 +59,7 @@ const ResumeEditor = () => {
   const saveLatestRef = useRef(null)
   const autoSaveRef = useRef(autoSave)
   const articleRef = useRef(null)
+  const { width: sidebarWidth, isResizing: isSidebarResizing, handleProps: sidebarResizeHandleProps } = useResizableWidth({ storageKey: 'onyx-editor-sidebar-width', defaultWidth: 320 })
 
   useEffect(() => { draftRef.current = draft }, [draft])
   useEffect(() => { autoSaveRef.current = autoSave }, [autoSave])
@@ -258,19 +260,19 @@ const ResumeEditor = () => {
 
   if (isLoading) return <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className={`flex min-h-screen items-center justify-center ${isDark ? 'bg-zinc-950 text-zinc-400' : 'bg-slate-50 text-slate-500'}`}><div className="flex flex-col items-center gap-3 text-sm"><span className="h-7 w-7 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />Loading resume editor…</div></motion.div>
   return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: 'easeOut' }} className={`h-screen overflow-hidden ${isDark ? 'bg-zinc-950 text-zinc-100' : 'bg-[#f5f7fb] text-slate-950'}`}>
-      <Sidebar isDark={isDark} isEditor>
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: 'easeOut' }} style={{ '--editor-sidebar-width': `${sidebarWidth}px` }} className={`h-screen overflow-hidden ${isDark ? 'bg-zinc-950 text-zinc-100' : 'bg-[#f5f7fb] text-slate-950'}`}>
+      <Sidebar isDark={isDark} isEditor width={sidebarWidth} isResizing={isSidebarResizing} resizeHandleProps={sidebarResizeHandleProps}>
         <EditorFields title={title} content={content} skill={skill} isDark={isDark} activeSection={activeSection} editorTab={editorTab} resumeId={resumeId} errors={validationErrors} onActivate={selectSection} onTitleChange={updateTitle} onPersonalChange={updatePersonal} onContentChange={updateContent} onListChange={updateListItem} onListAdd={addListItem} onListRemove={removeListItem} onSkillChange={setSkill} onSkillAdd={() => { const nextSkill = skill.trim(); if (nextSkill && !content.skills.some((item) => item.toLocaleLowerCase() === nextSkill.toLocaleLowerCase())) addListItem('skills', nextSkill); setSkill('') }} />
       </Sidebar>
-      <PageContentTransition className="h-full overflow-hidden lg:ml-80 p-3 sm:p-5">
+      <PageContentTransition className="h-full overflow-hidden lg:ml-(--editor-sidebar-width) p-3 sm:p-5">
         <main className="mx-auto flex h-full max-w-7xl flex-col">
           <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div><Link to="/dashboard/resumes" className={`inline-flex items-center gap-1 text-xs ${isDark ? 'text-zinc-400 hover:text-zinc-100' : 'text-slate-600 hover:text-slate-950'}`}><ChevronLeft className="h-4 w-4" /> All resumes</Link><h1 className="mt-1 text-xl font-semibold tracking-tight">Resume editor</h1></div>
             <div className="flex items-center gap-2">
               <span role="status" title={preferencesLoaded ? `Auto-save is ${autoSave ? 'on' : 'off'} (change it in Settings → Preferences)` : undefined} className={`hidden text-xs sm:inline ${saveStatus === 'failed' ? 'text-rose-500' : saveStatus === 'attention' ? 'text-amber-600' : isDark ? 'text-zinc-400' : 'text-slate-500'}`}>{saveStatus === 'saving' ? 'Saving…' : saveStatus === 'failed' ? 'Save failed' : saveStatus === 'attention' ? 'Saved with checks' : saveStatus === 'unsaved' ? 'Unsaved changes' : 'Saved'}{preferencesLoaded && !autoSave ? ' · Auto-save off' : ''}</span>
-              <div className={`hidden items-center gap-1 rounded-md border p-1 sm:flex ${isDark ? 'border-zinc-700' : 'border-slate-300'}`} aria-label="Editing history">
-                <button type="button" onClick={undo} disabled={!canUndo} aria-label="Undo (Ctrl+Z)" className="rounded p-1 disabled:opacity-35"><Undo2 className="h-4 w-4" /></button>
-                <button type="button" onClick={redo} disabled={!canRedo} aria-label="Redo (Ctrl+Y)" className="rounded p-1 disabled:opacity-35"><Redo2 className="h-4 w-4" /></button>
+              <div className={`hidden items-center gap-1 p-1 sm:flex ${isDark ? 'border-zinc-700' : 'border-slate-300'}`} aria-label="Editing history">
+                <button type="button" onClick={undo} disabled={!canUndo} aria-label="Undo (Ctrl+Z)" className="rounded p-1 disabled:opacity-35 cursor-pointer"><Undo2 className="h-4 w-4" /></button>
+                <button type="button" onClick={redo} disabled={!canRedo} aria-label="Redo (Ctrl+Y)" className="rounded p-1 disabled:opacity-35 cursor-pointer"><Redo2 className="h-4 w-4" /></button>
               </div>
               <button
                 type="button"
@@ -284,17 +286,23 @@ const ResumeEditor = () => {
               >
                 <Download className="h-4 w-4" /> Export
               </button>
-              <button
-                type="button"
-                onClick={saveResume}
-                disabled={isManualSaving}
-                aria-busy={isManualSaving}
-                className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition disabled:opacity-60 cursor-pointer ${
-                  isDark ? 'bg-white text-zinc-900' : 'bg-slate-900 text-white'
-                }`}
-              >
-                {isManualSaving ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" /> : <Save className="h-4 w-4" />} {isManualSaving ? 'Saving...' : 'Save resume'}
-              </button>
+
+              {
+                preferences.autoSave != false && 
+                (
+                  <button
+                    type="button"
+                    onClick={saveResume}
+                    disabled={isManualSaving}
+                    aria-busy={isManualSaving}
+                    className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition disabled:opacity-60 cursor-pointer ${
+                      isDark ? 'bg-white text-zinc-900' : 'bg-slate-900 text-white'
+                    }`}
+                  >
+                    {isManualSaving ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" /> : <Save className="h-4 w-4" />} {isManualSaving ? 'Saving...' : 'Save resume'}
+                  </button>
+                )
+              }
             </div>
           </header>
           <div className="min-h-0 flex-1">
@@ -335,10 +343,11 @@ const EditorFields = ({ title, content, skill, isDark, activeSection, editorTab,
     setDragOverSection(null)
   }
   const sectionProps = (section) => ({ sectionId: section, active: activeSection === section, isDropTarget: draggedSection && draggedSection !== section && dragOverSection === section, onActivate: () => onActivate(section), style: { order: sectionOrder.indexOf(section) + 1 }, draggable: true, onDragStart: () => setDraggedSection(section), onDragOver: (event) => { event.preventDefault(); setDragOverSection(section) }, onDrop: () => moveSection(section), onDragEnd: () => { setDraggedSection(null); setDragOverSection(null) } })
-  if (editorTab === 'design') return <DesignEditor isDark={isDark} />
-  if (editorTab === 'ats') return <AtsEditor content={content} isDark={isDark} inputClass={inputClass} labelClass={labelClass} onContentChange={onContentChange} />
-  if (editorTab === 'share') return <ShareEditor isDark={isDark} resumeId={resumeId} />
-  return <div className="flex flex-col gap-5" aria-label="Resume editing sidebar">
+  let tabBody
+  if (editorTab === 'design') tabBody = <DesignEditor isDark={isDark} />
+  else if (editorTab === 'ats') tabBody = <AtsEditor content={content} isDark={isDark} inputClass={inputClass} labelClass={labelClass} onContentChange={onContentChange} />
+  else if (editorTab === 'share') tabBody = <ShareEditor isDark={isDark} resumeId={resumeId} />
+  else tabBody = <div className="flex flex-col gap-5 " aria-label="Resume editing sidebar">
     <p className={`text-xs ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>Edit the fields here. The A4 preview is read-only.</p>
     <Field label="Resume title" value={title} onChange={onTitleChange} inputClass={inputClass} labelClass={labelClass} error={errors.title} required />
     <CollapsibleSection title="Personal details" isOpen={expandedSections.details} onToggle={() => toggleSection('details')} dividerClass={dividerClass} {...sectionProps('details')}>{[['fullName', 'Full name'], ['email', 'Email'], ['phone', 'Phone'], ['location', 'Location'], ['website', 'Website']].map(([field, label]) => <Field key={field} label={label} type={field === 'email' ? 'email' : field === 'phone' ? 'tel' : field === 'website' ? 'url' : 'text'} value={content.personal[field]} onChange={(value) => onPersonalChange(field, value)} inputClass={inputClass} labelClass={labelClass} error={errors[field]} />)}<Field label="Professional headline" value={content.headline} onChange={(value) => onContentChange((current) => ({ ...current, headline: value }), { type: 'text', key: 'headline', getText: (draft) => draft.content.headline })} inputClass={inputClass} labelClass={labelClass} /></CollapsibleSection>
@@ -347,6 +356,12 @@ const EditorFields = ({ title, content, skill, isDark, activeSection, editorTab,
     <CollapsibleSection title="Education" isOpen={expandedSections.education} onToggle={() => toggleSection('education')} dividerClass={dividerClass} {...sectionProps('education')}><EditList list={content.education} listName="education" errors={errors} fields={[['school', 'School'], ['degree', 'Degree'], ['startDate', 'Start date'], ['endDate', 'End date']]} onAdd={() => onListAdd('education', { school: '', degree: '', startDate: '', endDate: '' })} onChange={(index, field, value) => onListChange('education', index, field, value)} onRemove={(index) => onListRemove('education', index)} inputClass={inputClass} labelClass={labelClass} /></CollapsibleSection>
     <CollapsibleSection title="Skills" isOpen={expandedSections.skills} onToggle={() => toggleSection('skills')} dividerClass={dividerClass} {...sectionProps('skills')}><div className="flex flex-wrap gap-1.5">{content.skills.map((item, index) => <span key={`${item}-${index}`} className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs ${isDark ? 'bg-zinc-800' : 'bg-slate-100'}`}>{item}<button type="button" onClick={() => onListRemove('skills', index)} aria-label={`Remove ${item}`}><Trash2 className="h-3 w-3" /></button></span>)}</div>{errors.skills ? <p className="text-xs text-rose-500">{errors.skills}</p> : null}<div className="mt-3 flex gap-2"><input value={skill} onChange={(event) => onSkillChange(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); onSkillAdd() } }} className={inputClass.replace('mt-1 ', '')} placeholder="Add a skill" /><button type="button" onClick={onSkillAdd} className="inline-flex items-center rounded-md border px-2 text-accent-500"><Plus className="h-4 w-4" /></button></div></CollapsibleSection>
   </div>
+
+  // Fade the sidebar content when switching tabs. EditorFields itself stays mounted, so the
+  // Write tab's expanded sections and section order survive a round trip through other tabs.
+  return <AnimatePresence mode="wait" initial={false}>
+    <motion.div key={editorTab} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.10, ease: 'easeOut' }}>{tabBody}</motion.div>
+  </AnimatePresence>
 }
 
 const Field = ({ label, value, onChange, inputClass, labelClass, type = 'text', error, required = false }) => <label className={labelClass}>{label}{required ? <span aria-hidden="true"> *</span> : null}<input type={type} value={value} onChange={(event) => onChange(event.target.value)} className={`${inputClass} ${error ? 'border-rose-500 focus:border-rose-500' : ''}`} aria-invalid={Boolean(error)} aria-describedby={error ? `${label.replaceAll(' ', '-').toLowerCase()}-error` : undefined} />{error ? <span id={`${label.replaceAll(' ', '-').toLowerCase()}-error`} className="mt-1 block text-xs font-normal text-rose-500">{error}</span> : null}</label>
