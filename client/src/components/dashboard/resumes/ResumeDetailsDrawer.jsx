@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion'
 import { Lock, Unlock, X } from 'lucide-react'
 import { useLanguage } from '../../../context/LanguageContext'
-import ResumePreview from './ResumePreview'
+import ResumeThumbnail from './ResumeThumbnail'
 
 const formatResumeDate = (value) => {
   if (!value) return 'Not available'
@@ -110,9 +110,7 @@ const ResumeDetailsDrawer = ({ resume, isDark, onClose }) => {
               isDark ? 'border-zinc-800 bg-zinc-900' : 'border-slate-200 bg-slate-100'
             }`}
           >
-            <div className="h-68 w-52 shrink-0 bg-white shadow-sm ring-1 ring-black/5">
-              <ResumePreview candidate={resume.candidate} role={resume.role} />
-            </div>
+            <ResumeThumbnail title={resume.title} content={resume.content} className="w-52" />
           </section>
 
           <section className={`rounded-lg border p-4 ${panelClass}`}>

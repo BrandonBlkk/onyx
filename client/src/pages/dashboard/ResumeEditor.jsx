@@ -14,21 +14,10 @@ import { validateResumeDraft } from '../../utils/resumeValidation'
 import { EXPORT_FORMATS, buildResumeJson, buildResumeWordHtml, downloadFile, printResumePdf } from '../../utils/resumeExport'
 import { UnsupportedPdfTextError, createResumePdf } from '../../utils/resumePdf'
 import ExportResumeModal from '../../components/dashboard/resumes/ExportResumeModal'
+import ResumeDocument from '../../components/dashboard/resumes/ResumeDocument'
+import { contentFromResume, emptyContent, normaliseContent } from '../../utils/resumeContent'
 
 const sameDraft = (first, second) => JSON.stringify(first) === JSON.stringify(second)
-
-const emptyContent = () => ({
-  personal: { fullName: '', email: '', phone: '', location: '', website: '' },
-  headline: '', summary: '', experience: [], education: [], skills: [],
-})
-
-const normaliseContent = (content = {}) => ({
-  ...emptyContent(), ...content,
-  personal: { ...emptyContent().personal, ...(content.personal || {}) },
-  experience: Array.isArray(content.experience) ? content.experience : [],
-  education: Array.isArray(content.education) ? content.education : [],
-  skills: Array.isArray(content.skills) ? content.skills : [],
-})
 
 const createDraft = (title = '', content = emptyContent()) => ({ title, content: normaliseContent(content) })
 
@@ -133,12 +122,7 @@ const ResumeEditor = () => {
         const response = await fetch(`/onyx/api/v1/resumes/${encodeURIComponent(resumeId)}`, { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal })
         const data = await response.json().catch(() => ({}))
         if (!response.ok) throw new Error(data.message || 'Unable to load this resume.')
-        const loadedContent = normaliseContent({
-          ...data.content,
-          summary: typeof data.content?.summary === 'string' ? data.content.summary : data.summary || '',
-          personal: { fullName: data.content?.personal?.fullName || user?.fullname || '', ...data.content?.personal },
-        })
-        const loadedDraft = createDraft(data.title || '', loadedContent)
+        const loadedDraft = createDraft(data.title || '', contentFromResume(data, user?.fullname))
         resetHistory(loadedDraft)
         savedDraftRef.current = loadedDraft
       } catch (error) {
@@ -402,17 +386,6 @@ const ShareEditor = ({ isDark, resumeId }) => {
 }
 
 const EditList = ({ list, listName, errors, fields, onAdd, onChange, onRemove, inputClass, labelClass }) => <div><button type="button" onClick={onAdd} className="inline-flex items-center gap-1 text-xs text-accent-500"><Plus className="h-3.5 w-3.5" /> Add</button><div className="mt-3 space-y-3">{list.map((item, index) => <div key={index} className="rounded-md border border-zinc-800/50 p-3"><div className="space-y-2">{fields.map(([field, label]) => <label key={field} className={labelClass}>{label}{field === 'description' ? <textarea value={item[field] || ''} onChange={(event) => onChange(index, field, event.target.value)} rows="3" className={inputClass} /> : <input type={field.endsWith('Date') ? 'month' : 'text'} value={item[field] || ''} onChange={(event) => onChange(index, field, event.target.value)} className={inputClass} />}</label>)}</div>{errors[`${listName}-${index}`] || errors[`${listName}-dates-${index}`] ? <p className="mt-2 text-xs text-rose-500">{errors[`${listName}-${index}`] || errors[`${listName}-dates-${index}`]}</p> : null}<button type="button" onClick={() => onRemove(index)} className="mt-3 inline-flex items-center gap-1 text-xs text-rose-500"><Trash2 className="h-3 w-3" /> Remove</button></div>)}</div></div>
-
-// Font sizes use container query units (relative to the article's content box) so the
-// document scales as one unit: the PDF export is the same layout at A4 size. The cqw
-// values equal the previous desktop sizes at the 620px design width.
-const ResumeDocument = ({ title, content, articleRef }) => {
-  const { personal, headline, summary, experience, education, skills } = content
-  const contactDetails = [personal.email, personal.phone, personal.location, personal.website].filter(Boolean)
-  return <article ref={articleRef} data-resume-preview style={{ aspectRatio: '210 / 297' }} className="@container mx-auto w-full max-w-155 overflow-hidden bg-white p-[7%] text-slate-800 shadow-xl shadow-slate-950/15" aria-label={`${title || 'Resume'} A4 preview`}><header className="border-b-2 border-slate-800 pb-[3%] text-center"><h2 className="text-[6cqw] font-bold tracking-tight">{personal.fullName || 'Your name'}</h2>{headline ? <p className="mt-1 text-[2.4cqw] font-medium uppercase tracking-[0.16em] text-slate-600">{headline}</p> : null}{contactDetails.length ? <p className="mt-2 flex flex-wrap justify-center gap-x-2 text-[1.95cqw] text-slate-500">{contactDetails.map((item) => <span key={item}>{item}</span>)}</p> : null}</header><div className="mt-[4%] space-y-[3%] text-[2.04cqw] leading-relaxed"><PreviewSection title="Profile" exportExclude={!summary}>{summary || 'Add a professional summary from the editing sidebar.'}</PreviewSection>{experience.length ? <PreviewSection title="Experience">{experience.map((item, index) => <div key={index} className="mb-2"><div className="flex justify-between gap-2 font-semibold"><span>{item.role || 'Role'}{item.company ? ` · ${item.company}` : ''}</span><span className="shrink-0 font-normal text-slate-500">{[item.startDate, item.endDate].filter(Boolean).join(' – ')}</span></div>{item.description ? <p className="text-slate-600">{item.description}</p> : null}</div>)}</PreviewSection> : null}{education.length ? <PreviewSection title="Education">{education.map((item, index) => <div key={index} className="mb-1"><span className="font-semibold">{item.degree || 'Degree'}</span>{item.school ? ` · ${item.school}` : ''}<span className="float-right text-slate-500">{[item.startDate, item.endDate].filter(Boolean).join(' – ')}</span></div>)}</PreviewSection> : null}{skills.length ? <PreviewSection title="Skills">{skills.join(' · ')}</PreviewSection> : null}</div></article>
-}
-
-const PreviewSection = ({ title, sectionId, active, onClick, exportExclude = false, children }) => <section data-export-exclude={exportExclude ? '' : undefined} onClick={() => onClick?.(sectionId)} className={`cursor-pointer rounded-sm transition-shadow ${active ? 'ring-2 ring-accent-500/50' : ''}`}><h3 className="mb-1 border-b border-slate-300 pb-0.5 text-[0.85em] font-bold uppercase tracking-[0.14em] text-slate-700">{title}</h3><div>{children}</div></section>
 
 const PreviewInteractionOverlay = ({ activeSection, onSelect }) => {
   const sections = [
