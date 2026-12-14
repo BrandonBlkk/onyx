@@ -9,6 +9,25 @@ export const defaultUserPreferences = Object.freeze({
   writingTips: true,
 })
 
+// Loads wait for the latest save so a page opened right after a change never reads stale values.
+let latestSave = Promise.resolve()
+
+export const saveUserPreferences = (token, preferences, { signal } = {}) => {
+  const request = fetch('/onyx/api/v1/users/preferences', {
+    method: 'PUT',
+    keepalive: true,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(preferences),
+    signal,
+  }).then(async (response) => {
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(data.message || 'Unable to save preferences right now.')
+    return data
+  })
+  latestSave = request.catch(() => {})
+  return request
+}
+
 export const useUserPreferences = (token) => {
   const [state, setState] = useState({ preferences: defaultUserPreferences, isLoaded: false })
 
@@ -18,6 +37,7 @@ export const useUserPreferences = (token) => {
 
     const loadPreferences = async () => {
       try {
+        await latestSave
         const response = await fetch('/onyx/api/v1/users/preferences', {
           headers: { Authorization: `Bearer ${token}` },
           signal: controller.signal,

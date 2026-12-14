@@ -9,6 +9,7 @@ import PreferencesSelectField from './PreferencesSelectField'
 import PreferencesToggleField from './PreferencesToggleField'
 import { useAuth } from '../../../context/useAuth'
 import { useLanguage } from '../../../context/LanguageContext'
+import { saveUserPreferences } from '../../../hooks/useUserPreferences'
 
 const buildDefaultPreferences = (theme) => ({
   theme,
@@ -29,6 +30,8 @@ const PreferencesForm = ({ isDark, theme, setTheme }) => {
   const setThemeRef = useRef(setTheme)
   const setLanguageRef = useRef(setLanguage)
   const tRef = useRef(t)
+  const pendingSaveRef = useRef(null)
+  const saveControllerRef = useRef(null)
   const [preferences, setPreferences] = useState(() => buildDefaultPreferences(theme))
   // Saving before the server values arrive would overwrite them with local defaults.
   const [hasLoaded, setHasLoaded] = useState(false)
@@ -115,38 +118,32 @@ const PreferencesForm = ({ isDark, theme, setTheme }) => {
       return
     }
 
-    const controller = new AbortController()
+    pendingSaveRef.current = { token, preferences: resolvedPreferences }
     const timeoutId = window.setTimeout(async () => {
+      pendingSaveRef.current = null
+      saveControllerRef.current?.abort()
+      const controller = new AbortController()
+      saveControllerRef.current = controller
+
       try {
-        const response = await fetch('/onyx/api/v1/users/preferences', {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(resolvedPreferences),
-          signal: controller.signal,
-        })
-
-        const data = await response.json().catch(() => ({}))
-
-        if (!response.ok) {
-          throw new Error(data.message)
-        }
+        await saveUserPreferences(token, resolvedPreferences, { signal: controller.signal })
       } catch (error) {
         if (error.name === 'AbortError') {
           return
         }
 
-        toast.error(t(error.message))
+        toast.error(tRef.current(error.message))
       }
     }, 350)
 
-    return () => {
-      window.clearTimeout(timeoutId)
-      controller.abort()
-    }
-  }, [hasLoaded, resolvedPreferences, token, t])
+    return () => window.clearTimeout(timeoutId)
+  }, [hasLoaded, resolvedPreferences, token])
+
+  // Leaving the page inside the debounce window would otherwise drop the latest change.
+  useEffect(() => () => {
+    const pending = pendingSaveRef.current
+    if (pending) saveUserPreferences(pending.token, pending.preferences).catch(() => {})
+  }, [])
 
   const handleSelectChange = (name, value) => {
     setPreferences((prev) => ({ ...prev, [name]: value }))

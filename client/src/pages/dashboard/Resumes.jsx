@@ -16,6 +16,7 @@ import { pageNoiseClass } from '../../components/dashboard/resumes/resumeStyles'
 import { useAuth } from '../../context/useAuth'
 import { useTheme } from '../../context/ThemeContext'
 import { contentFromResume } from '../../utils/resumeContent'
+import { useUserPreferences } from '../../hooks/useUserPreferences'
 
 const layoutSwitchTransition = {
   duration: 0.2,
@@ -74,6 +75,7 @@ const resumeSkeletonItems = ['resume-skeleton-1', 'resume-skeleton-2', 'resume-s
 const Resumes = () => {
   const { isDark } = useTheme()
   const { token, user } = useAuth()
+  const { preferences } = useUserPreferences(token)
   const navigate = useNavigate()
   const [sortBy, setSortBy] = useState(sortOptions[0])
   const [viewMode, setViewMode] = useState('grid')
@@ -634,6 +636,7 @@ const Resumes = () => {
                         onLock={handleLockResume}
                         isLocking={lockingResumeId === resume.id}
                         onDelete={handleDeleteResume}
+                        pageSize={preferences.pageSize}
                       />
                     ))
                   )}
@@ -665,6 +668,7 @@ const Resumes = () => {
           <ResumeDetailsDrawer
             resume={detailsResume}
             isDark={isDark}
+            pageSize={preferences.pageSize}
             onClose={closeResumeDetails}
           />
         ) : null}

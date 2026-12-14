@@ -1,6 +1,9 @@
-const ResumeDocument = ({ title, content, articleRef }) => {
+import { getPageSize } from "../../../utils/pageSizes";
+
+const ResumeDocument = ({ title, content, articleRef, pageSize }) => {
   const { personal, headline, summary, experience, education, skills } =
     content;
+  const page = getPageSize(pageSize);
   const contactDetails = [
     personal.email,
     personal.phone,
@@ -11,9 +14,10 @@ const ResumeDocument = ({ title, content, articleRef }) => {
     <article
       ref={articleRef}
       data-resume-preview={articleRef ? "" : undefined}
-      style={{ aspectRatio: "210 / 297" }}
-      className="@container mx-auto w-full max-w-155 overflow-hidden bg-white p-[7%] text-slate-800 shadow-xl shadow-slate-950/15"
-      aria-label={`${title || "Resume"} A4 preview`}
+      data-page-size={page.id}
+      style={{ aspectRatio: `${page.widthMm} / ${page.heightMm}` }}
+      className="@container mx-auto w-full max-w-155 overflow-hidden bg-white select-none p-[7%] text-slate-800 shadow-xl shadow-slate-950/15"
+      aria-label={`${title || "Resume"} ${page.label} preview`}
     >
       <header className="border-b-2 border-slate-800 pb-[3%] text-center">
         <h2 className="text-[6cqw] font-bold tracking-tight">

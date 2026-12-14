@@ -12,8 +12,7 @@
 // back to the browser's print dialog.
 
 import { PREVIEW_DESIGN_WIDTH_PX } from './resumeExport'
-
-export const A4_PAGE_PT = Object.freeze({ width: 595.28, height: 841.89 })
+import { PAGE_SIZES, getPageSize } from './pageSizes'
 
 export class UnsupportedPdfTextError extends Error {
   constructor(characters) {
@@ -137,7 +136,7 @@ const formatPdfDate = (date) => {
  *
  * Returns the file as a Uint8Array.
  */
-export const buildPdfDocument = ({ title = '', width = A4_PAGE_PT.width, height = A4_PAGE_PT.height, rects = [], texts = [], creationDate = new Date() } = {}) => {
+export const buildPdfDocument = ({ title = '', width = PAGE_SIZES.a4.widthPt, height = PAGE_SIZES.a4.heightPt, rects = [], texts = [], creationDate = new Date() } = {}) => {
   const unsupported = findUnsupportedCharacters(texts.map((item) => item.text).join(''))
   if (unsupported.length) throw new UnsupportedPdfTextError(unsupported)
 
@@ -362,10 +361,10 @@ const collectTexts = (root, origin, scale, resolveColor, measureBaseline) => {
 }
 
 /**
- * Renders the preview article to a PDF Blob sized exactly to one A4 page.
+ * Renders the preview article to a PDF Blob sized exactly to one page of `pageSize` ('a4' or 'letter').
  * Throws UnsupportedPdfTextError when the resume uses characters the PDF font can't show.
  */
-export const createResumePdf = async (articleElement, { title = '' } = {}) => {
+export const createResumePdf = async (articleElement, { title = '', pageSize } = {}) => {
   if (!articleElement) throw new Error('The resume preview is not ready yet.')
   await document.fonts?.ready
 
@@ -381,13 +380,14 @@ export const createResumePdf = async (articleElement, { title = '' } = {}) => {
   try {
     const origin = clone.getBoundingClientRect()
     if (!origin.width) throw new Error('The resume preview is not ready yet.')
-    const scale = A4_PAGE_PT.width / origin.width
+    const page = getPageSize(pageSize)
+    const scale = page.widthPt / origin.width
     const resolveColor = createColorResolver()
     const texts = collectTexts(clone, origin, scale, resolveColor, createBaselineMeasurer(host))
     const unsupported = findUnsupportedCharacters(texts.map((item) => item.text).join(''))
     if (unsupported.length) throw new UnsupportedPdfTextError(unsupported)
     const rects = collectRects(clone, origin, scale, resolveColor)
-    const bytes = buildPdfDocument({ title, rects, texts })
+    const bytes = buildPdfDocument({ title, rects, texts, width: page.widthPt, height: page.heightPt })
     return new Blob([bytes], { type: 'application/pdf' })
   } finally {
     host.remove()

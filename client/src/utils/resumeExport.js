@@ -2,6 +2,8 @@
 // have no browser access so they can be unit-tested in Node; the download and
 // print helpers only touch the DOM when called. PDF files are built in resumePdf.js.
 
+import { getPageSize } from './pageSizes'
+
 export const EXPORT_FORMATS = Object.freeze({
   pdf: { id: 'pdf', label: 'PDF', extension: 'pdf', mime: 'application/pdf', description: 'Exact copy of the preview' },
   word: { id: 'word', label: 'Word', extension: 'doc', mime: 'application/msword', description: 'Editable in Microsoft Word' },
@@ -11,7 +13,8 @@ export const EXPORT_FORMATS = Object.freeze({
 const MAX_FILE_NAME_LENGTH = 120
 // Width (CSS px) the preview article is designed at (Tailwind max-w-155).
 export const PREVIEW_DESIGN_WIDTH_PX = 620
-const A4_WIDTH_PX = (210 * 96) / 25.4
+const mmToPx = (mm) => (mm * 96) / 25.4
+const PREVIEW_PADDING_RATIO = 0.07
 
 const cleanFileName = (value) => String(value ?? '')
   // eslint-disable-next-line no-control-regex
@@ -37,10 +40,11 @@ export const escapeHtml = (value) => String(value ?? '')
   .replace(/"/g, '&quot;')
   .replace(/'/g, '&#39;')
 
-export const buildResumeJson = ({ title, content }, exportedAt = new Date()) => JSON.stringify({
+export const buildResumeJson = ({ title, content }, { pageSize, exportedAt = new Date() } = {}) => JSON.stringify({
   format: 'onyx-resume',
   version: 1,
   exportedAt: exportedAt.toISOString(),
+  pageSize: getPageSize(pageSize).id,
   title,
   content,
 }, null, 2)
@@ -69,7 +73,8 @@ const wordRow = (left, right) => `
   </table>`
 
 /** Word-compatible HTML document (saved as .doc) that mirrors the preview layout. */
-export const buildResumeWordHtml = ({ title, content }) => {
+export const buildResumeWordHtml = ({ title, content }, pageSize) => {
+  const page = getPageSize(pageSize)
   const personal = content.personal || {}
   const contacts = [personal.email, personal.phone, personal.location, personal.website].filter(Boolean)
   const experience = content.experience || []
@@ -104,7 +109,7 @@ export const buildResumeWordHtml = ({ title, content }) => {
 <title>${escapeHtml(title || 'Resume')}</title>
 <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
 <style>
-  @page WordSection1 { size: 210mm 297mm; margin: 14.7mm; }
+  @page WordSection1 { size: ${page.widthMm}mm ${page.heightMm}mm; margin: ${+(page.widthMm * PREVIEW_PADDING_RATIO).toFixed(2)}mm; }
   div.WordSection1 { page: WordSection1; }
   body { font-family: Inter, Calibri, Arial, sans-serif; color: ${word.text}; }
 </style>
@@ -145,12 +150,12 @@ const waitForStylesheets = (doc) => Promise.all([...doc.querySelectorAll('link[r
   })
 )))
 
-const printPageCss = `
-  @page { size: A4 portrait; margin: 0; }
+const buildPrintPageCss = (page) => `
+  @page { size: ${page.cssName} portrait; margin: 0; }
   html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-  .onyx-print-page { position: relative; width: 210mm; height: 297mm; overflow: hidden; visibility: visible !important; }
-  .onyx-print-sheet { width: ${PREVIEW_DESIGN_WIDTH_PX}px; transform: scale(${A4_WIDTH_PX / PREVIEW_DESIGN_WIDTH_PX}); transform-origin: top left; visibility: visible !important; }
+  .onyx-print-page { position: relative; width: ${page.widthMm}mm; height: ${page.heightMm}mm; overflow: hidden; visibility: visible !important; }
+  .onyx-print-sheet { width: ${PREVIEW_DESIGN_WIDTH_PX}px; transform: scale(${mmToPx(page.widthMm) / PREVIEW_DESIGN_WIDTH_PX}); transform-origin: top left; visibility: visible !important; }
   .onyx-print-sheet [data-resume-preview] {
     position: static !important; inset: auto !important; margin: 0 !important;
     width: ${PREVIEW_DESIGN_WIDTH_PX}px !important; max-width: none !important; height: auto !important;
@@ -160,11 +165,11 @@ const printPageCss = `
 `
 
 /**
- * Prints a copy of the preview article, scaled to exactly fill an A4 page, through a hidden
- * iframe. Browsers use the document title as the default "Save as PDF" file name.
+ * Prints a copy of the preview article, scaled to exactly fill one page of `pageSize`, through a
+ * hidden iframe. Browsers use the document title as the default "Save as PDF" file name.
  * Only used as a fallback when the resume has characters the direct PDF download can't embed.
  */
-export const printResumePdf = async (articleElement, fileName) => {
+export const printResumePdf = async (articleElement, fileName, pageSize) => {
   if (!articleElement) throw new Error('The resume preview is not ready yet.')
 
   const iframe = document.createElement('iframe')
@@ -191,7 +196,7 @@ export const printResumePdf = async (articleElement, fileName) => {
 
     const doc = iframe.contentDocument
     doc.open()
-    doc.write(`<!DOCTYPE html><html lang="${escapeHtml(document.documentElement.lang || 'en')}"><head><meta charset="utf-8"><base href="${escapeHtml(document.baseURI)}"><title>${escapeHtml(fileName)}</title>${styles}<style>${printPageCss}</style></head><body><div class="onyx-print-page"><div class="onyx-print-sheet">${clone.outerHTML}</div></div></body></html>`)
+    doc.write(`<!DOCTYPE html><html lang="${escapeHtml(document.documentElement.lang || 'en')}"><head><meta charset="utf-8"><base href="${escapeHtml(document.baseURI)}"><title>${escapeHtml(fileName)}</title>${styles}<style>${buildPrintPageCss(getPageSize(pageSize))}</style></head><body><div class="onyx-print-page"><div class="onyx-print-sheet">${clone.outerHTML}</div></div></body></html>`)
     doc.close()
 
     await waitForStylesheets(doc)

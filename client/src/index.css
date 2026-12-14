@@ -89,6 +89,15 @@
     margin: 0;
   }
 
+  @page us-letter {
+    size: letter portrait;
+    margin: 0;
+  }
+
+  body:has([data-resume-preview][data-page-size="letter"]) {
+    page: us-letter;
+  }
+
   body * {
     visibility: hidden;
   }
@@ -110,5 +119,10 @@
     height: 297mm;
     max-width: none;
     box-shadow: none;
+  }
+
+  [data-resume-preview][data-page-size="letter"] {
+    width: 215.9mm;
+    height: 279.4mm;
   }
 }

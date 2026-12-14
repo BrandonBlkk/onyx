@@ -16,6 +16,7 @@ import { UnsupportedPdfTextError, createResumePdf } from '../../utils/resumePdf'
 import ExportResumeModal from '../../components/dashboard/resumes/ExportResumeModal'
 import ResumeDocument from '../../components/dashboard/resumes/ResumeDocument'
 import { contentFromResume, emptyContent, normaliseContent } from '../../utils/resumeContent'
+import { getPageSize } from '../../utils/pageSizes'
 
 const sameDraft = (first, second) => JSON.stringify(first) === JSON.stringify(second)
 
@@ -41,6 +42,7 @@ const ResumeEditor = () => {
   const { preferences, isLoaded: preferencesLoaded } = useUserPreferences(token)
   // Until preferences arrive we neither auto-save nor treat saves as automatic.
   const autoSave = preferencesLoaded && preferences.autoSave !== false
+  const pageSize = getPageSize(preferences.pageSize)
   const draftRef = useRef(draft)
   const savedDraftRef = useRef(draft)
   const saveInFlightRef = useRef(false)
@@ -219,8 +221,8 @@ const ResumeEditor = () => {
       if (autoSaveRef.current && !sameDraft(draftRef.current, savedDraftRef.current)) await saveLatest({ silent: true })
       const snapshot = draftRef.current
       let data
-      if (format === 'pdf') data = await createResumePdf(articleRef.current, { title: snapshot.title.trim() || baseName })
-      else data = format === 'word' ? buildResumeWordHtml(snapshot) : buildResumeJson(snapshot)
+      if (format === 'pdf') data = await createResumePdf(articleRef.current, { title: snapshot.title.trim() || baseName, pageSize: pageSize.id })
+      else data = format === 'word' ? buildResumeWordHtml(snapshot, pageSize.id) : buildResumeJson(snapshot, { pageSize: pageSize.id })
       downloadFile(data, EXPORT_FORMATS[format].mime, fileName)
       setIsExportOpen(false)
       toast.success(`Downloaded ${fileName}`)
@@ -230,7 +232,7 @@ const ResumeEditor = () => {
         setIsExportOpen(false)
         toast.info(`This resume uses characters that need the browser's PDF printer. Choose "Save as PDF" in the print dialog.`)
         try {
-          await printResumePdf(articleRef.current, baseName)
+          await printResumePdf(articleRef.current, baseName, pageSize.id)
         } catch (printError) {
           toast.error(printError.message || 'Unable to export your resume.')
         }
@@ -290,15 +292,15 @@ const ResumeEditor = () => {
             </div>
           </header>
           <div className="min-h-0 flex-1">
-            <section className={`flex h-full min-w-0 flex-col rounded-lg border p-3 sm:p-6 ${isDark ? 'border-zinc-800 bg-zinc-900/30' : 'border-slate-200 bg-slate-100/70'}`} aria-label="A4 resume preview">
-              <div className="mb-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-1 text-xs"><span className={isDark ? 'text-zinc-400' : 'text-slate-500'}>Live preview</span><EditorTabs activeTab={editorTab} onChange={setEditorTab} isDark={isDark} /><div className="flex items-center justify-end gap-2"><div className={`flex items-center rounded-md border ${isDark ? 'border-zinc-700' : 'border-slate-300'}`}><button type="button" onClick={() => setPreviewZoom((current) => Math.max(50, current - 10))} disabled={previewZoom <= 50} aria-label="Zoom out" className="p-1 disabled:opacity-40"><Minus className="h-3.5 w-3.5 cursor-pointer" /></button><span className="min-w-11 text-center">{previewZoom}%</span><button type="button" onClick={() => setPreviewZoom((current) => Math.min(150, current + 10))} disabled={previewZoom >= 150} aria-label="Zoom in" className="p-1 disabled:opacity-40"><Plus className="h-3.5 w-3.5 cursor-pointer" /></button></div><span className={`rounded-full border px-2 py-0.5 select-none ${isDark ? 'border-zinc-700 text-zinc-400' : 'border-slate-300 text-slate-500'}`}>A4</span></div></div>
-              <div className="min-h-0 flex-1 overflow-auto p-2" onWheel={handlePreviewWheel}><div data-preview-zoom className="origin-top transition-transform duration-150" style={{ transform: `scale(${previewZoom / 100})` }}><div className="relative mx-auto w-full max-w-155"><ResumeDocument articleRef={articleRef} title={title} content={content} /><PreviewInteractionOverlay activeSection={activeSection} onSelect={selectSection} /></div></div></div>
+            <section className={`flex h-full min-w-0 flex-col rounded-lg border p-3 sm:p-6 ${isDark ? 'border-zinc-800 bg-zinc-900/30' : 'border-slate-200 bg-slate-100/70'}`} aria-label={`${pageSize.label} resume preview`}>
+              <div className="mb-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-1 text-xs"><span className={isDark ? 'text-zinc-400' : 'text-slate-500'}>Live preview</span><EditorTabs activeTab={editorTab} onChange={setEditorTab} isDark={isDark} /><div className="flex items-center justify-end gap-2"><div className={`flex items-center rounded-md border ${isDark ? 'border-zinc-700' : 'border-slate-300'}`}><button type="button" onClick={() => setPreviewZoom((current) => Math.max(50, current - 10))} disabled={previewZoom <= 50} aria-label="Zoom out" className="p-1 disabled:opacity-40"><Minus className="h-3.5 w-3.5 cursor-pointer" /></button><span className="min-w-11 text-center">{previewZoom}%</span><button type="button" onClick={() => setPreviewZoom((current) => Math.min(150, current + 10))} disabled={previewZoom >= 150} aria-label="Zoom in" className="p-1 disabled:opacity-40"><Plus className="h-3.5 w-3.5 cursor-pointer" /></button></div><span className={`rounded-full border px-2 py-0.5 select-none ${isDark ? 'border-zinc-700 text-zinc-400' : 'border-slate-300 text-slate-500'}`}>{pageSize.label}</span></div></div>
+              <div className="min-h-0 flex-1 overflow-auto p-2" onWheel={handlePreviewWheel}><div data-preview-zoom className="origin-top transition-transform duration-150" style={{ transform: `scale(${previewZoom / 100})` }}><div className="relative mx-auto w-full max-w-155"><ResumeDocument articleRef={articleRef} title={title} content={content} pageSize={pageSize.id} /><PreviewInteractionOverlay activeSection={activeSection} onSelect={selectSection} /></div></div></div>
             </section>
           </div>
         </main>
       </PageContentTransition>
       <AnimatePresence>
-        {isExportOpen ? <ExportResumeModal isDark={isDark} resumeTitle={title} isExporting={isExporting} onClose={() => setIsExportOpen(false)} onExport={exportResume} /> : null}
+        {isExportOpen ? <ExportResumeModal isDark={isDark} resumeTitle={title} pageSizeLabel={pageSize.label} isExporting={isExporting} onClose={() => setIsExportOpen(false)} onExport={exportResume} /> : null}
       </AnimatePresence>
     </motion.div>
   )
@@ -332,7 +334,7 @@ const EditorFields = ({ title, content, skill, isDark, activeSection, editorTab,
   else if (editorTab === 'ats') tabBody = <AtsEditor content={content} isDark={isDark} inputClass={inputClass} labelClass={labelClass} onContentChange={onContentChange} />
   else if (editorTab === 'share') tabBody = <ShareEditor isDark={isDark} resumeId={resumeId} />
   else tabBody = <div className="flex flex-col gap-5 " aria-label="Resume editing sidebar">
-    <p className={`text-xs ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>Edit the fields here. The A4 preview is read-only.</p>
+    <p className={`text-xs ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>Edit the fields here. The preview is read-only.</p>
     <Field label="Resume title" value={title} onChange={onTitleChange} inputClass={inputClass} labelClass={labelClass} error={errors.title} required />
     <CollapsibleSection title="Personal details" isOpen={expandedSections.details} onToggle={() => toggleSection('details')} dividerClass={dividerClass} {...sectionProps('details')}>{[['fullName', 'Full name'], ['email', 'Email'], ['phone', 'Phone'], ['location', 'Location'], ['website', 'Website']].map(([field, label]) => <Field key={field} label={label} type={field === 'email' ? 'email' : field === 'phone' ? 'tel' : field === 'website' ? 'url' : 'text'} value={content.personal[field]} onChange={(value) => onPersonalChange(field, value)} inputClass={inputClass} labelClass={labelClass} error={errors[field]} />)}<Field label="Professional headline" value={content.headline} onChange={(value) => onContentChange((current) => ({ ...current, headline: value }), { type: 'text', key: 'headline', getText: (draft) => draft.content.headline })} inputClass={inputClass} labelClass={labelClass} /></CollapsibleSection>
     <CollapsibleSection title="Professional summary" isOpen={expandedSections.summary} onToggle={() => toggleSection('summary')} dividerClass={dividerClass} {...sectionProps('summary')}><textarea value={content.summary} onChange={(event) => onContentChange((current) => ({ ...current, summary: event.target.value }), { type: 'text', key: 'summary', getText: (draft) => draft.content.summary })} rows="5" className={inputClass} /></CollapsibleSection>

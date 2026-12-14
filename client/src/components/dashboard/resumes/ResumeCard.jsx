@@ -22,6 +22,7 @@ const ResumeCard = ({
   onDelete,
   isLocking,
   isFavoriting,
+  pageSize,
 }) => {
   const { t } = useLanguage();
   const [isShaking, setIsShaking] = useState(false);
@@ -142,7 +143,11 @@ const ResumeCard = ({
           isDark ? "bg-zinc-950/60" : "bg-slate-50/80"
         }`}
       >
-        <ResumeThumbnail title={item.title} content={item.content} />
+        <ResumeThumbnail
+          title={item.title}
+          content={item.content}
+          pageSize={pageSize}
+        />
       </div>
 
       <div

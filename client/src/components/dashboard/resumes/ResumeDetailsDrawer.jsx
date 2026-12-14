@@ -2,6 +2,7 @@ import { motion } from 'framer-motion'
 import { Lock, Unlock, X } from 'lucide-react'
 import { useLanguage } from '../../../context/LanguageContext'
 import ResumeThumbnail from './ResumeThumbnail'
+import { getPageSize } from '../../../utils/pageSizes'
 
 const formatResumeDate = (value) => {
   if (!value) return 'Not available'
@@ -46,7 +47,7 @@ const DetailRow = ({ label, value, icon, isDark }) => (
   </div>
 )
 
-const ResumeDetailsDrawer = ({ resume, isDark, onClose }) => {
+const ResumeDetailsDrawer = ({ resume, isDark, pageSize, onClose }) => {
   const { t } = useLanguage()
   const panelClass = isDark ? 'border-zinc-800 bg-zinc-900/55' : 'border-slate-200 bg-white'
   const accessIconClass = 'h-4 w-4 shrink-0'
@@ -110,7 +111,7 @@ const ResumeDetailsDrawer = ({ resume, isDark, onClose }) => {
               isDark ? 'border-zinc-800 bg-zinc-900' : 'border-slate-200 bg-slate-100'
             }`}
           >
-            <ResumeThumbnail title={resume.title} content={resume.content} className="w-52" />
+            <ResumeThumbnail title={resume.title} content={resume.content} pageSize={pageSize} className="w-52" />
           </section>
 
           <section className={`rounded-lg border p-4 ${panelClass}`}>
@@ -157,7 +158,7 @@ const ResumeDetailsDrawer = ({ resume, isDark, onClose }) => {
               <DetailRow label={t('Status')} value={t(resume.tone)} isDark={isDark} />
               <DetailRow
                 label={t('Page size')}
-                value={resume.pageSize === 'letter' ? 'US Letter' : 'A4'}
+                value={t(getPageSize(pageSize).label)}
                 isDark={isDark}
               />
               <DetailRow
