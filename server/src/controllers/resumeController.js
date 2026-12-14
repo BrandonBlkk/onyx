@@ -1,6 +1,6 @@
 import Favorites from '../models/favoriteModel.js';
 import Resumes from "../models/resumeModel.js";
-import { validateFavoriteState } from '../validators/resumeValidator.js';
+import { validateFavoriteState, validateResumeContent } from '../validators/resumeValidator.js';
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const resumeSortOptions = {
@@ -77,7 +77,7 @@ export const searchResumes = async (req, res) => {
 
 export const getSingleResume = async (req, res) => {
     try {
-        const resume = await Resumes.findById(req.params.id);
+        const resume = await Resumes.findOne({ _id: req.params.id, user: req.user.id });
 
         if (!resume) {
             return res.status(404).json({ message: 'Resume not found' });
@@ -95,7 +95,10 @@ export const getSingleResume = async (req, res) => {
 
 export const getResumeDetails = async (req, res) => {
     try {
-        const resume = await Resumes.findById(req.params.id).populate('user');
+        const resume = await Resumes.findOne({
+            _id: req.params.id,
+            user: req.user.id,
+        });
 
         if (!resume) {
             return res.status(404).json({ message: 'Resume not found' });
@@ -161,13 +164,21 @@ export const toggleFavorite = async (req, res) => {
 
 export const createResume = async (req, res) => {
     try {
-        const { title, summary, file } = req.body;
+        const { title, summary, file, content } = req.body;
+
+        if (content !== undefined) {
+            const { error } = validateResumeContent(content);
+            if (error) {
+                return res.status(400).json({ message: error });
+            }
+        }
 
         const resume = await Resumes.create({
             user: req.user.id,
             title,
             summary,
-            ...(file ? { file } : {}),
+            ...(file ? { file } : {}), 
+            ...(content && typeof content === 'object' ? { content } : {}),
         });
 
         if (!resume) {
@@ -186,10 +197,28 @@ export const createResume = async (req, res) => {
 
 export const updateResume = async (req, res) => {
     try {
+        if (Object.hasOwn(req.body, 'content')) {
+            const { error } = validateResumeContent(req.body.content);
+            if (error) {
+                return res.status(400).json({ message: error });
+            }
+        }
+
+        const allowedFields = ['title', 'summary', 'file', 'tone', 'locked', 'content'];
+        const updates = Object.fromEntries(
+            allowedFields
+                .filter((field) => Object.hasOwn(req.body, field))
+                .map((field) => [field, req.body[field]]),
+        );
+
+        if (!Object.keys(updates).length) {
+            return res.status(400).json({ message: 'No valid resume changes were provided' });
+        }
+
         const resume = await Resumes.findOneAndUpdate({
             _id: req.params.id,
             user: req.user.id,
-        }, req.body, {
+        }, updates, {
             new: true,
             runValidators: true,
         });

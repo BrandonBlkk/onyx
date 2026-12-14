@@ -3,6 +3,7 @@ import { motion } from 'framer-motion'
 import Landing from './pages/Landing'
 import NotFound from './pages/NotFound'
 import Resumes from './pages/dashboard/Resumes'
+import ResumeEditor from './pages/dashboard/ResumeEditor'
 import Profile from './pages/settings/Profile'
 import Preferences from './pages/settings/Preferences'
 import Authentication from './pages/settings/Authentication'
@@ -31,6 +32,7 @@ const App = () => {
       <Routes>
         <Route path="/" element={<PageTransition><Landing /></PageTransition>} />
         <Route path="/dashboard/resumes" element={<ProtectedRoute><Resumes /></ProtectedRoute>} />
+        <Route path="/dashboard/resumes/:resumeId/edit" element={<ProtectedRoute><ResumeEditor /></ProtectedRoute>} />
         <Route path="/settings/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
         <Route path="/settings/preferences" element={<ProtectedRoute><Preferences /></ProtectedRoute>} />
         <Route path="/settings/authentication" element={<ProtectedRoute><Authentication /></ProtectedRoute>} />

@@ -4,7 +4,7 @@ import { ChevronUp, Languages, LogOut, Moon, Sun } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useTheme } from '../../../context/ThemeContext'
 import { useLanguage } from '../../../context/LanguageContext'
-import { useAuth } from '../../../context/AuthContext'
+import { useAuth } from '../../../context/useAuth'
 
 const PREFERENCES_STORAGE_KEY = 'app-preferences'
 

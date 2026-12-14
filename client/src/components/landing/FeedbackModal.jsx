@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { CheckCircle2, MessageSquareText, Star, X } from 'lucide-react'
+import { CheckCircle2, Star, X } from 'lucide-react'
 import { useLanguage } from '../../context/LanguageContext'
 
 const maxScreenshotSize = 5 * 1024 * 1024

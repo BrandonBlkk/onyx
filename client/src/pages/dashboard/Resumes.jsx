@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { toast } from 'sonner'
 import Sidebar from '../../components/dashboard/sidebar/Sidebar'
@@ -12,8 +13,10 @@ import SectionHeader from '../../components/dashboard/resumes/SectionHeader'
 import PageContentTransition from '../../components/ui/PageContentTransition'
 import { actionCards, sortOptions } from '../../components/dashboard/resumes/resumeData'
 import { pageNoiseClass } from '../../components/dashboard/resumes/resumeStyles'
-import { useAuth } from '../../context/AuthContext'
+import { useAuth } from '../../context/useAuth'
 import { useTheme } from '../../context/ThemeContext'
+import { contentFromResume } from '../../utils/resumeContent'
+import { useUserPreferences } from '../../hooks/useUserPreferences'
 
 const layoutSwitchTransition = {
   duration: 0.2,
@@ -60,6 +63,7 @@ const formatResumeCardData = (resume, user) => {
     candidate: user?.fullname || 'Onyx User',
     tone: resume.tone || '',
     summary: resume.summary || '',
+    content: contentFromResume(resume, user?.fullname),
     sourceFileName: resume.file || null,
     locked: Boolean(resume.locked),
     favorite: Boolean(resume.favorite),
@@ -71,6 +75,8 @@ const resumeSkeletonItems = ['resume-skeleton-1', 'resume-skeleton-2', 'resume-s
 const Resumes = () => {
   const { isDark } = useTheme()
   const { token, user } = useAuth()
+  const { preferences } = useUserPreferences(token)
+  const navigate = useNavigate()
   const [sortBy, setSortBy] = useState(sortOptions[0])
   const [viewMode, setViewMode] = useState('grid')
   const [searchQuery, setSearchQuery] = useState('')
@@ -92,9 +98,11 @@ const Resumes = () => {
 
   useEffect(() => {
     if (!token) {
-      setResumeItems([])
-      setIsLoadingResumes(false)
-      return
+      const clearResumes = window.setTimeout(() => {
+        setResumeItems([])
+        setIsLoadingResumes(false)
+      }, 0)
+      return () => window.clearTimeout(clearResumes)
     }
 
     const controller = new AbortController()
@@ -254,6 +262,7 @@ const Resumes = () => {
             role: 'Resume Draft',
             tone: 'Draft',
             summary: data.summary || nextSummary,
+            content: contentFromResume({ ...data, summary: data.summary || nextSummary }, user?.fullname),
             sourceFileName: data.file || null,
             locked: Boolean(data.locked),
             favorite: false,
@@ -263,6 +272,7 @@ const Resumes = () => {
 
         toast.success('Resume created successfully.')
         closeResumeModal()
+        navigate(`/dashboard/resumes/${data._id || data.id}/edit`)
       } catch (error) {
         const message = error.message || 'Unable to create resume right now.'
         setFormError(message)
@@ -283,6 +293,7 @@ const Resumes = () => {
         updated: formatResumeUpdated(now),
         tone: modalMode === 'import' ? 'Polish' : 'Draft',
         summary: nextSummary,
+        content: contentFromResume({ summary: nextSummary }, user?.fullname),
         sourceFileName: formValues.file?.name ?? null,
         locked: false,
         favorite: false,
@@ -371,6 +382,10 @@ const Resumes = () => {
 
   const handleShowResumeDetails = (resume) => {
     setDetailsResume(resume)
+  }
+
+  const handleEditResume = (resume) => {
+    navigate(`/dashboard/resumes/${resume.id}/edit`)
   }
 
   const closeResumeDetails = () => {
@@ -614,12 +629,14 @@ const Resumes = () => {
                         isDark={isDark}
                         viewMode={viewMode}
                         onFavorite={handleFavoriteResume}
+                        onEdit={handleEditResume}
                         isFavoriting={favoritingResumeId === resume.id}
                         onRename={handleRenameResume}
                         onDetails={handleShowResumeDetails}
                         onLock={handleLockResume}
                         isLocking={lockingResumeId === resume.id}
                         onDelete={handleDeleteResume}
+                        pageSize={preferences.pageSize}
                       />
                     ))
                   )}
@@ -651,6 +668,7 @@ const Resumes = () => {
           <ResumeDetailsDrawer
             resume={detailsResume}
             isDark={isDark}
+            pageSize={preferences.pageSize}
             onClose={closeResumeDetails}
           />
         ) : null}
