@@ -214,7 +214,7 @@ const Resumes = () => {
     const nextTitle = formValues.title.trim()
     const nextSummary = formValues.summary.trim()
 
-    if (!nextTitle || (modalMode === 'create' && !nextSummary)) {
+    if (!nextTitle) {
       setFormError('Complete the required fields before continuing.')
       return
     }
