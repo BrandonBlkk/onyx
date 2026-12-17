@@ -11,6 +11,7 @@ import {
   Palette,
   Plus,
   Redo2,
+  RotateCcw,
   Save,
   ScanSearch,
   Share2,
@@ -84,6 +85,8 @@ const ResumeEditor = () => {
   const saveLatestRef = useRef(null);
   const autoSaveRef = useRef(autoSave);
   const articleRef = useRef(null);
+  const previewScrollRef = useRef(null);
+  const [isPreviewScrolled, setIsPreviewScrolled] = useState(false);
   const {
     width: sidebarWidth,
     isResizing: isSidebarResizing,
@@ -360,6 +363,27 @@ const ResumeEditor = () => {
       0,
     );
   };
+  const resetPreview = () => {
+    const scroller = previewScrollRef.current;
+    const zoomLayer = scroller?.querySelector("[data-preview-zoom]");
+    const scrollToTop = () => scroller?.scrollTo({ top: 0, left: 0 });
+    if (zoomLayer && previewZoom !== 100) {
+      const handleZoomEnd = (event) => {
+        if (event.target !== zoomLayer) return;
+        zoomLayer.removeEventListener("transitionend", handleZoomEnd);
+        zoomLayer.removeEventListener("transitioncancel", handleZoomEnd);
+        if (event.type === "transitionend") scrollToTop();
+      };
+      zoomLayer.addEventListener("transitionend", handleZoomEnd);
+      zoomLayer.addEventListener("transitioncancel", handleZoomEnd);
+    }
+    setPreviewZoom(100);
+    scrollToTop();
+  };
+  const handlePreviewScroll = (event) => {
+    const { scrollTop, scrollLeft } = event.currentTarget;
+    setIsPreviewScrolled(scrollTop > 0 || scrollLeft > 0);
+  };
   const handlePreviewWheel = (event) => {
     if (!event.ctrlKey) return;
     event.preventDefault();
@@ -624,6 +648,16 @@ const ResumeEditor = () => {
                     >
                       <Plus className="h-3.5 w-3.5 cursor-pointer" />
                     </button>
+                    <button
+                      type="button"
+                      onClick={resetPreview}
+                      disabled={previewZoom === 100 && !isPreviewScrolled}
+                      aria-label="Reset preview to 100% and scroll to top"
+                      title="Reset to 100% and top"
+                      className={`border-l p-1 cursor-pointer disabled:cursor-default disabled:opacity-40 ${isDark ? "border-zinc-700" : "border-slate-300"}`}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                   <span
                     className={`rounded-full border px-2 py-0.5 select-none ${isDark ? "border-zinc-700 text-zinc-400" : "border-slate-300 text-slate-500"}`}
@@ -633,7 +667,9 @@ const ResumeEditor = () => {
                 </div>
               </div>
               <div
+                ref={previewScrollRef}
                 className="min-h-0 flex-1 overflow-auto p-2"
+                onScroll={handlePreviewScroll}
                 onWheel={handlePreviewWheel}
               >
                 <div
