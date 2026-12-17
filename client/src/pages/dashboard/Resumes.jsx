@@ -93,6 +93,7 @@ const Resumes = () => {
   const [isRenaming, setIsRenaming] = useState(false)
   const [lockingResumeId, setLockingResumeId] = useState(null)
   const [favoritingResumeId, setFavoritingResumeId] = useState(null)
+  const [duplicatingResumeId, setDuplicatingResumeId] = useState(null)
   const [detailsResume, setDetailsResume] = useState(null)
   const normalizedSearchQuery = searchQuery.trim()
 
@@ -380,6 +381,51 @@ const Resumes = () => {
     }
   }
 
+  const handleDuplicateResume = async (resume) => {
+    if (!token) {
+      toast.error('Please sign in before copying a resume.')
+      return
+    }
+
+    if (duplicatingResumeId) {
+      return
+    }
+
+    try {
+      setDuplicatingResumeId(resume.id)
+
+      const response = await fetch(`/onyx/api/v1/resumes/${encodeURIComponent(resume.id)}/duplicate`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      })
+
+      const data = await response.json().catch(() => ({}))
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Unable to copy resume right now.')
+      }
+
+      const copy = formatResumeCardData(data, user)
+
+      setResumeItems((current) => {
+        if (resumeSortValues[sortBy] !== 'name') {
+          return [copy, ...current]
+        }
+
+        const index = current.findIndex((item) => item.title > copy.title)
+        return index === -1 ? [...current, copy] : [...current.slice(0, index), copy, ...current.slice(index)]
+      })
+      toast.success('Resume copied successfully.')
+    } catch (error) {
+      const message = error.message || 'Unable to copy resume right now.'
+      toast.error(message)
+    } finally {
+      setDuplicatingResumeId(null)
+    }
+  }
+
   const handleShowResumeDetails = (resume) => {
     setDetailsResume(resume)
   }
@@ -633,6 +679,8 @@ const Resumes = () => {
                         isFavoriting={favoritingResumeId === resume.id}
                         onRename={handleRenameResume}
                         onDetails={handleShowResumeDetails}
+                        onDuplicate={handleDuplicateResume}
+                        isDuplicating={duplicatingResumeId === resume.id}
                         onLock={handleLockResume}
                         isLocking={lockingResumeId === resume.id}
                         onDelete={handleDeleteResume}

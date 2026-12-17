@@ -2,6 +2,7 @@ import express from 'express'
 import {
     createResume,
     deleteResume,
+    duplicateResume,
     getAllResumes,
     getResumeDetails,
     searchResumes,
@@ -14,6 +15,7 @@ const router = express.Router();
 
 router.post('/', authMiddleware, createResume)
 router.post('/:id/favorite', authMiddleware, toggleFavorite)
+router.post('/:id/duplicate', authMiddleware, duplicateResume)
 router.get('/', authMiddleware, getAllResumes)
 router.get('/search/:query', authMiddleware, searchResumes)
 router.get('/:id', authMiddleware, getResumeDetails)

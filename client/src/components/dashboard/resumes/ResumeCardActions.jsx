@@ -32,10 +32,12 @@ const ResumeCardActions = ({
   isLocking = false,
   isFavorite = false,
   isFavoriting = false,
+  isDuplicating = false,
   onFavorite,
   onEdit,
   onRename,
   onDetails,
+  onDuplicate,
   onLock,
   onDelete
 }) => {
@@ -61,7 +63,7 @@ const ResumeCardActions = ({
     { icon: <HoverSwapIcon Icon={Type} HoverIcon={TextCursorInput} />, className: `${menuItemClass}`, label: 'Rename', onClick: onRename },
     { icon: <HoverSwapIcon Icon={Info} HoverIcon={BadgeInfo} />, className: `${menuItemClass}`, label: 'Details', onClick: onDetails },
     { icon: <HoverSwapIcon Icon={Download} HoverIcon={CloudDownload} />, className: `${menuItemClass}`, label: 'Download' },
-    { icon: <HoverSwapIcon Icon={Copy} HoverIcon={CopyPlus} />, className: `${menuItemClass}`, label: 'Make a copy' },
+    { icon: <HoverSwapIcon Icon={Copy} HoverIcon={CopyPlus} />, className: `${menuItemClass}`, label: 'Make a copy', onClick: onDuplicate, disabled: isDuplicating },
     {
       icon: <HoverSwapIcon Icon={isLocked ? Lock : Unlock} HoverIcon={isLocked ? Unlock : Lock} />,
       className: `${menuItemClass}`,

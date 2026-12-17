@@ -18,9 +18,11 @@ const ResumeCard = ({
   onEdit,
   onRename,
   onDetails,
+  onDuplicate,
   onLock,
   onDelete,
   isLocking,
+  isDuplicating,
   isFavoriting,
   pageSize,
 }) => {
@@ -35,6 +37,7 @@ const ResumeCard = ({
   };
   const handleRename = () => onRename?.(item);
   const handleDetails = () => onDetails?.(item);
+  const handleDuplicate = () => onDuplicate?.(item);
   const handleLock = () => onLock?.(item);
   const handleDelete = () => {
     if (item.locked) {
@@ -64,10 +67,12 @@ const ResumeCard = ({
           isLocking={isLocking}
           isFavorite={item.favorite}
           isFavoriting={isFavoriting}
+          isDuplicating={isDuplicating}
           onFavorite={handleFavorite}
           onEdit={handleEdit}
           onRename={handleRename}
           onDetails={handleDetails}
+          onDuplicate={handleDuplicate}
           onLock={handleLock}
           onDelete={handleDelete}
         />
@@ -131,10 +136,12 @@ const ResumeCard = ({
         isLocking={isLocking}
         isFavorite={item.favorite}
         isFavoriting={isFavoriting}
+        isDuplicating={isDuplicating}
         onFavorite={handleFavorite}
         onEdit={handleEdit}
         onRename={handleRename}
         onDetails={handleDetails}
+        onDuplicate={handleDuplicate}
         onLock={handleLock}
         onDelete={handleDelete}
       />
