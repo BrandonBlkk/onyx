@@ -1,6 +1,7 @@
 import {
   FileText,
   ShieldCheck,
+  Trash2,
   SlidersHorizontal,
   AlertTriangle,
   UserRound,
@@ -11,6 +12,12 @@ export const appLinks = [
     label: 'Resumes',
     href: '/dashboard/resumes',
     icon: FileText,
+    available: true,
+  },
+  {
+    label: 'Trash',
+    href: '/dashboard/trash',
+    icon: Trash2,
     available: true,
   },
 ]

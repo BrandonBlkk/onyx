@@ -9,6 +9,10 @@ const MoveToTrashDialog = ({
   isDark,
   resumes,
   isSubmitting = false,
+  title,
+  description,
+  confirmLabel,
+  pendingLabel = "Moving…",
   onCancel,
   onConfirm,
 }) => {
@@ -16,6 +20,11 @@ const MoveToTrashDialog = ({
   const count = resumes.length;
   const label = `${count} resume${count === 1 ? "" : "s"}`;
   const hiddenCount = count - MAX_LISTED_TITLES;
+  const heading = title ?? `Move ${label} to trash?`;
+  const message =
+    description ??
+    `${count === 1 ? "This resume" : "These resumes"} will be moved to Trash. You can restore ${count === 1 ? "it" : "them"} from the Trash page.`;
+  const actionLabel = confirmLabel ?? `Move ${label} to trash`;
 
   const handleClose = useEffectEvent(() => {
     if (!isSubmitting) onCancel();
@@ -67,14 +76,13 @@ const MoveToTrashDialog = ({
           className="flex items-center gap-2 text-base font-semibold tracking-tight"
         >
           <Trash2 className="h-4.5 w-4.5 text-red-500" />
-          Move {label} to trash?
+          {heading}
         </h2>
         <p
           id={`${id}-description`}
           className={`mt-2 text-xs leading-relaxed ${getMutedTextClass(isDark)}`}
         >
-          {count === 1 ? "This resume" : "These resumes"} will be permanently
-          deleted. This can&apos;t be undone.
+          {message}
         </p>
         <ul
           className={`mt-4 space-y-1 rounded-md border px-3 py-2.5 text-xs ${isDark ? "border-zinc-800 text-zinc-300" : "border-slate-200 text-slate-700"}`}
@@ -114,7 +122,7 @@ const MoveToTrashDialog = ({
             ) : (
               <Trash2 className="h-4 w-4" />
             )}
-            {isSubmitting ? "Moving…" : `Move ${label} to trash`}
+            {isSubmitting ? pendingLabel : actionLabel}
           </button>
         </div>
       </motion.div>

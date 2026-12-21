@@ -59,7 +59,7 @@ const validateBulkResumeIds = (input = {}) => {
     const uniqueIds = [...new Set(ids)]
 
     if (uniqueIds.length > MAX_BULK_RESUMES) {
-        return { error: `You can move up to ${MAX_BULK_RESUMES} resumes at a time` }
+        return { error: `Select up to ${MAX_BULK_RESUMES} resumes at a time` }
     }
 
     return { value: { ids: uniqueIds } }

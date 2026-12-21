@@ -33,3 +33,11 @@ export const getStatusBadgeClass = (tone, isDark) => {
 
   return isDark ? "bg-cyan-500/12 text-cyan-300" : "bg-cyan-50 text-cyan-700";
 };
+
+export const cardActionsRevealClass = "invisible absolute right-3 top-3 z-20 flex translate-y-1 scale-95 items-start gap-1 opacity-0 transition-all duration-200 ease-out group-hover:visible group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:scale-100 group-focus-within:opacity-100";
+
+export const getActionButtonClass = (isDark) => `inline-flex h-8 w-8 items-center justify-center rounded-md border backdrop-blur-xl transition-all duration-200 ease-out active:translate-y-0 ${
+  isDark
+    ? "border-zinc-800/80 bg-zinc-950/85 text-zinc-300 hover:border-zinc-700 hover:bg-zinc-900 hover:text-zinc-50"
+    : "border-slate-200 bg-white/90 text-slate-500 hover:border-slate-300 hover:bg-white hover:text-slate-950"
+}`;

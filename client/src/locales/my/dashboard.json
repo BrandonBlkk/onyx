@@ -59,5 +59,7 @@
   "Replace file": "ဖိုင်အစားထိုးရန်",
   "Choose file": "ဖိုင်ရွေးရန်",
   "Complete the required fields before continuing.": "ရှေ့မဆက်မီ လိုအပ်သော အချက်အလက်များကို အရင်ဖြည့်စွက်ပါ။",
-  "Select a resume file before importing.": "မတင်သွင်းမီ ကိုယ်ရေးအကျဉ်းဖိုင်တစ်ခုကို အရင်ရွေးချယ်ပါ။"
+  "Select a resume file before importing.": "မတင်သွင်းမီ ကိုယ်ရေးအကျဉ်းဖိုင်တစ်ခုကို အရင်ရွေးချယ်ပါ။",
+  "Trash": "အမှိုက်ပုံး",
+  "Restore resumes or delete them forever.": "ကိုယ်ရေးအကျဉ်းများကို ပြန်ယူပါ သို့မဟုတ် အပြီးတိုင် ဖျက်ပါ။"
 }

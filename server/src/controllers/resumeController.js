@@ -16,6 +16,15 @@ const resumeSortOptions = {
   "Recently Created": { createdAt: -1 },
 };
 
+const activeFilter = { deletedAt: null };
+const trashedFilter = { deletedAt: { $ne: null } };
+const withoutTimestamps = { timestamps: false };
+
+const findOwnedIds = async (userId, ids, filter) =>
+  (
+    await Resumes.find({ _id: { $in: ids }, user: userId, ...filter }, "_id")
+  ).map((resume) => String(resume._id));
+
 const getResumeSort = (sortBy) =>
   resumeSortOptions[sortBy] || resumeSortOptions.updated;
 
@@ -38,7 +47,10 @@ const addFavoriteState = async (resumes, userId) => {
 
 export const getAllResumes = async (req, res) => {
   try {
-    const resumes = await Resumes.find({ user: req.user.id }).sort(
+    const resumes = await Resumes.find({
+      user: req.user.id,
+      ...activeFilter,
+    }).sort(
       getResumeSort(req.query.sort),
     );
 
@@ -66,6 +78,7 @@ export const searchResumes = async (req, res) => {
 
     const resumes = await Resumes.find({
       user: req.user.id,
+      ...activeFilter,
       $or: [
         { title: { $regex: escapeRegex(query), $options: "i" } },
         { summary: { $regex: escapeRegex(query), $options: "i" } },
@@ -87,6 +100,7 @@ export const getSingleResume = async (req, res) => {
     const resume = await Resumes.findOne({
       _id: req.params.id,
       user: req.user.id,
+      ...activeFilter,
     });
 
     if (!resume) {
@@ -108,6 +122,7 @@ export const getResumeDetails = async (req, res) => {
     const resume = await Resumes.findOne({
       _id: req.params.id,
       user: req.user.id,
+      ...activeFilter,
     });
 
     if (!resume) {
@@ -146,6 +161,7 @@ export const toggleFavorite = async (req, res) => {
     const resume = await Resumes.exists({
       _id: req.params.id,
       user: req.user.id,
+      ...activeFilter,
     });
 
     if (!resume) {
@@ -210,6 +226,7 @@ export const duplicateResume = async (req, res) => {
     const source = await Resumes.findOne({
       _id: req.params.id,
       user: req.user.id,
+      ...activeFilter,
     });
 
     if (!source) {
@@ -284,6 +301,7 @@ export const updateResume = async (req, res) => {
       {
         _id: req.params.id,
         user: req.user.id,
+        ...activeFilter,
       },
       updates,
       {
@@ -306,7 +324,7 @@ export const updateResume = async (req, res) => {
   }
 };
 
-export const bulkDeleteResumes = async (req, res) => {
+export const moveResumesToTrash = async (req, res) => {
   try {
     const { value, error } = validateBulkResumeIds(req.body);
 
@@ -315,42 +333,40 @@ export const bulkDeleteResumes = async (req, res) => {
     }
 
     const ownedResumes = await Resumes.find(
-      { _id: { $in: value.ids }, user: req.user.id },
+      { _id: { $in: value.ids }, user: req.user.id, ...activeFilter },
       "_id locked",
     );
     const lockedIds = ownedResumes
       .filter((resume) => resume.locked)
       .map((resume) => String(resume._id));
-    let deletableIds = ownedResumes
+    let trashedIds = ownedResumes
       .filter((resume) => !resume.locked)
       .map((resume) => String(resume._id));
     const foundIds = new Set(ownedResumes.map((resume) => String(resume._id)));
 
-    if (deletableIds.length) {
-      const { deletedCount } = await Resumes.deleteMany({
-        _id: { $in: deletableIds },
-        user: req.user.id,
-        locked: { $ne: true },
-      });
+    if (trashedIds.length) {
+      const { modifiedCount } = await Resumes.updateMany(
+        {
+          _id: { $in: trashedIds },
+          user: req.user.id,
+          locked: { $ne: true },
+          ...activeFilter,
+        },
+        { deletedAt: new Date() },
+        withoutTimestamps,
+      );
 
-      if (deletedCount !== deletableIds.length) {
+      if (modifiedCount !== trashedIds.length) {
         const keptIds = new Set(
-          (await Resumes.find({ _id: { $in: deletableIds } }, "_id")).map(
-            (resume) => String(resume._id),
-          ),
+          await findOwnedIds(req.user.id, trashedIds, activeFilter),
         );
-        lockedIds.push(...deletableIds.filter((id) => keptIds.has(id)));
-        deletableIds = deletableIds.filter((id) => !keptIds.has(id));
+        lockedIds.push(...trashedIds.filter((id) => keptIds.has(id)));
+        trashedIds = trashedIds.filter((id) => !keptIds.has(id));
       }
-
-      await Favorites.deleteMany({
-        user: req.user.id,
-        resume: { $in: deletableIds },
-      });
     }
 
     res.status(200).json({
-      deletedIds: deletableIds,
+      trashedIds,
       lockedIds,
       notFoundIds: value.ids.filter((id) => !foundIds.has(id)),
     });
@@ -361,7 +377,10 @@ export const bulkDeleteResumes = async (req, res) => {
 
 export const deleteResume = async (req, res) => {
   try {
-    const resume = await Resumes.findById(req.params.id);
+    const resume = await Resumes.findOne({
+      _id: req.params.id,
+      ...activeFilter,
+    });
 
     if (!resume) {
       return res.status(404).json({ message: "Resume not found" });
@@ -373,7 +392,14 @@ export const deleteResume = async (req, res) => {
         .json({ message: "You can only delete your own resume" });
     }
 
-    await resume.deleteOne();
+    if (resume.locked) {
+      return res
+        .status(409)
+        .json({ message: "Unlock this resume before moving it to trash." });
+    }
+
+    resume.deletedAt = new Date();
+    await resume.save(withoutTimestamps);
 
     res.status(200).json(resume);
   } catch (error) {
@@ -381,6 +407,102 @@ export const deleteResume = async (req, res) => {
       return res.status(400).json({ message: "Invalid resume id" });
     }
 
+    res.status(500).json({ message: error.message });
+  }
+};
+
+export const getTrashedResumes = async (req, res) => {
+  try {
+    const resumes = await Resumes.find({
+      user: req.user.id,
+      ...trashedFilter,
+    }).sort({ deletedAt: -1 });
+
+    res.status(200).json(resumes);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+export const restoreResumes = async (req, res) => {
+  try {
+    const { value, error } = validateBulkResumeIds(req.body);
+
+    if (error) {
+      return res.status(400).json({ message: error });
+    }
+
+    const restoredIds = await findOwnedIds(
+      req.user.id,
+      value.ids,
+      trashedFilter,
+    );
+
+    if (restoredIds.length) {
+      await Resumes.updateMany(
+        { _id: { $in: restoredIds }, user: req.user.id, ...trashedFilter },
+        { deletedAt: null },
+        withoutTimestamps,
+      );
+    }
+
+    const restoredIdSet = new Set(restoredIds);
+    res.status(200).json({
+      restoredIds,
+      notFoundIds: value.ids.filter((id) => !restoredIdSet.has(id)),
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+const deleteTrashedForever = async (userId, ids) => {
+  if (!ids.length) {
+    return;
+  }
+
+  await Resumes.deleteMany({
+    _id: { $in: ids },
+    user: userId,
+    ...trashedFilter,
+  });
+  await Favorites.deleteMany({ user: userId, resume: { $in: ids } });
+};
+
+export const deleteResumesForever = async (req, res) => {
+  try {
+    const { value, error } = validateBulkResumeIds(req.body);
+
+    if (error) {
+      return res.status(400).json({ message: error });
+    }
+
+    const deletedIds = await findOwnedIds(
+      req.user.id,
+      value.ids,
+      trashedFilter,
+    );
+    await deleteTrashedForever(req.user.id, deletedIds);
+
+    const deletedIdSet = new Set(deletedIds);
+    res.status(200).json({
+      deletedIds,
+      notFoundIds: value.ids.filter((id) => !deletedIdSet.has(id)),
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+export const emptyTrash = async (req, res) => {
+  try {
+    const deletedIds = (
+      await Resumes.find({ user: req.user.id, ...trashedFilter }, "_id")
+    ).map((resume) => String(resume._id));
+    await deleteTrashedForever(req.user.id, deletedIds);
+
+    res.status(200).json({ deletedIds });
+  } catch (error) {
     res.status(500).json({ message: error.message });
   }
 };

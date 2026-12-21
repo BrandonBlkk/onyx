@@ -1,11 +1,15 @@
 import express from 'express'
 import {
-    bulkDeleteResumes,
     createResume,
     deleteResume,
+    deleteResumesForever,
     duplicateResume,
+    emptyTrash,
     getAllResumes,
     getResumeDetails,
+    getTrashedResumes,
+    moveResumesToTrash,
+    restoreResumes,
     searchResumes,
     toggleFavorite,
     updateResume,
@@ -15,7 +19,11 @@ import authMiddleware from '../middlewares/authMiddleware.js'
 const router = express.Router();
 
 router.post('/', authMiddleware, createResume)
-router.post('/bulk-delete', authMiddleware, bulkDeleteResumes)
+router.get('/trash', authMiddleware, getTrashedResumes)
+router.post('/trash', authMiddleware, moveResumesToTrash)
+router.post('/trash/restore', authMiddleware, restoreResumes)
+router.post('/trash/delete', authMiddleware, deleteResumesForever)
+router.delete('/trash', authMiddleware, emptyTrash)
 router.post('/:id/favorite', authMiddleware, toggleFavorite)
 router.post('/:id/duplicate', authMiddleware, duplicateResume)
 router.get('/', authMiddleware, getAllResumes)

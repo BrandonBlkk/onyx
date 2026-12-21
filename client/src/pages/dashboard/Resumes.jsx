@@ -19,6 +19,7 @@ import { useAuth } from '../../context/useAuth'
 import { useTheme } from '../../context/ThemeContext'
 import { contentFromResume } from '../../utils/resumeContent'
 import { useUserPreferences } from '../../hooks/useUserPreferences'
+import { moveResumesToTrash, pluralizeResumes, restoreResumes } from '../../utils/resumeTrash'
 
 const layoutSwitchTransition = {
   duration: 0.2,
@@ -100,6 +101,7 @@ const Resumes = () => {
   const [selectedResumeIds, setSelectedResumeIds] = useState(() => new Set())
   const [isTrashDialogOpen, setIsTrashDialogOpen] = useState(false)
   const [isMovingToTrash, setIsMovingToTrash] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
   const [detailsResume, setDetailsResume] = useState(null)
   const normalizedSearchQuery = searchQuery.trim()
   const selectableResumes = resumeItems.filter((item) => !item.locked)
@@ -165,7 +167,7 @@ const Resumes = () => {
     loadResumes()
 
     return () => controller.abort()
-  }, [token, user, normalizedSearchQuery, sortBy])
+  }, [token, user, normalizedSearchQuery, sortBy, reloadKey])
 
   const openResumeModal = (mode) => {
     setModalMode(mode)
@@ -360,6 +362,23 @@ const Resumes = () => {
     setRenameError('')
   }
 
+  const showTrashedToast = (message, ids) => {
+    toast.success(message, {
+      action: {
+        label: 'Undo',
+        onClick: async () => {
+          try {
+            const { restoredIds } = await restoreResumes(token, ids)
+            setReloadKey((current) => current + 1)
+            toast.success(`${pluralizeResumes(restoredIds.length)} restored.`)
+          } catch (error) {
+            toast.error(error.message)
+          }
+        },
+      },
+    })
+  }
+
   const handleDeleteResume = async (resume) => {
     if (!token) {
       toast.error('Please sign in before deleting a resume.')
@@ -382,9 +401,9 @@ const Resumes = () => {
       }
 
       setResumeItems((current) => current.filter((item) => item.id !== resume.id))
-      toast.success('Resume deleted successfully.')
+      showTrashedToast('Resume moved to trash.', [resume.id])
     } catch (error) {
-      const message = error.message || 'Unable to delete resume right now.'
+      const message = error.message || 'Unable to move resume to trash right now.'
       toast.error(message)
     }
   }
@@ -602,24 +621,15 @@ const Resumes = () => {
     try {
       setIsMovingToTrash(true)
 
-      const response = await fetch('/onyx/api/v1/resumes/bulk-delete', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ ids: selectedResumes.map((item) => item.id) }),
-      })
+      const data = await moveResumesToTrash(token, selectedResumes.map((item) => item.id))
 
-      const data = await response.json().catch(() => ({}))
-
-      if (!response.ok || !Array.isArray(data.deletedIds)) {
-        throw new Error(data.message || 'Unable to move resumes to trash right now.')
+      if (!Array.isArray(data.trashedIds)) {
+        throw new Error('Unable to move resumes to trash right now.')
       }
 
-      const removedIds = new Set([...data.deletedIds, ...(data.notFoundIds || [])])
+      const removedIds = new Set([...data.trashedIds, ...(data.notFoundIds || [])])
       const lockedIds = new Set(data.lockedIds || [])
-      const deletedCount = data.deletedIds.length
+      const trashedCount = data.trashedIds.length
 
       setResumeItems((current) =>
         current
@@ -628,8 +638,8 @@ const Resumes = () => {
       )
       setDetailsResume((current) => (current && removedIds.has(current.id) ? null : current))
 
-      if (deletedCount) {
-        toast.success(`${deletedCount} resume${deletedCount === 1 ? '' : 's'} moved to trash.`)
+      if (trashedCount) {
+        showTrashedToast(`${pluralizeResumes(trashedCount)} moved to trash.`, data.trashedIds)
       }
 
       if (lockedIds.size) {

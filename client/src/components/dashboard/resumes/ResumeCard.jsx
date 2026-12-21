@@ -125,11 +125,14 @@ const ResumeCard = ({
 
         <div className="relative flex flex-col justify-center p-4 sm:p-5">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-semibold tracking-tight sm:text-[15px]">
+            <h3
+            title={t(item.title)}
+            className="line-clamp-2 min-w-0 wrap-break-word text-sm font-semibold tracking-tight sm:text-[15px]"
+          >
               {t(item.title)}
             </h3>
             <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${getStatusBadgeClass(item.tone, isDark)}`}
+              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${getStatusBadgeClass(item.tone, isDark)}`}
             >
               {t(item.tone)}
             </span>
@@ -197,11 +200,14 @@ const ResumeCard = ({
         }`}
       >
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold tracking-tight sm:text-[15px]">
+          <h3
+            title={t(item.title)}
+            className="line-clamp-2 min-w-0 wrap-break-word text-sm font-semibold tracking-tight sm:text-[15px]"
+          >
             {t(item.title)}
           </h3>
           <span
-            className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${getStatusBadgeClass(item.tone, isDark)}`}
+            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${getStatusBadgeClass(item.tone, isDark)}`}
           >
             {t(item.tone)}
           </span>

@@ -59,5 +59,7 @@
   "Replace file": "Replace file",
   "Choose file": "Choose file",
   "Complete the required fields before continuing.": "Complete the required fields before continuing.",
-  "Select a resume file before importing.": "Select a resume file before importing."
+  "Select a resume file before importing.": "Select a resume file before importing.",
+  "Trash": "Trash",
+  "Restore resumes or delete them forever.": "Restore resumes or delete them forever."
 }
