@@ -1,6 +1,7 @@
 import Favorites from "../models/favoriteModel.js";
 import Resumes from "../models/resumeModel.js";
 import {
+  validateBulkResumeIds,
   validateFavoriteState,
   validateResumeContent,
 } from "../validators/resumeValidator.js";
@@ -301,6 +302,59 @@ export const updateResume = async (req, res) => {
       return res.status(400).json({ message: "Invalid resume id" });
     }
 
+    res.status(500).json({ message: error.message });
+  }
+};
+
+export const bulkDeleteResumes = async (req, res) => {
+  try {
+    const { value, error } = validateBulkResumeIds(req.body);
+
+    if (error) {
+      return res.status(400).json({ message: error });
+    }
+
+    const ownedResumes = await Resumes.find(
+      { _id: { $in: value.ids }, user: req.user.id },
+      "_id locked",
+    );
+    const lockedIds = ownedResumes
+      .filter((resume) => resume.locked)
+      .map((resume) => String(resume._id));
+    let deletableIds = ownedResumes
+      .filter((resume) => !resume.locked)
+      .map((resume) => String(resume._id));
+    const foundIds = new Set(ownedResumes.map((resume) => String(resume._id)));
+
+    if (deletableIds.length) {
+      const { deletedCount } = await Resumes.deleteMany({
+        _id: { $in: deletableIds },
+        user: req.user.id,
+        locked: { $ne: true },
+      });
+
+      if (deletedCount !== deletableIds.length) {
+        const keptIds = new Set(
+          (await Resumes.find({ _id: { $in: deletableIds } }, "_id")).map(
+            (resume) => String(resume._id),
+          ),
+        );
+        lockedIds.push(...deletableIds.filter((id) => keptIds.has(id)));
+        deletableIds = deletableIds.filter((id) => !keptIds.has(id));
+      }
+
+      await Favorites.deleteMany({
+        user: req.user.id,
+        resume: { $in: deletableIds },
+      });
+    }
+
+    res.status(200).json({
+      deletedIds: deletableIds,
+      lockedIds,
+      notFoundIds: value.ids.filter((id) => !foundIds.has(id)),
+    });
+  } catch (error) {
     res.status(500).json({ message: error.message });
   }
 };

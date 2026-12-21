@@ -9,6 +9,7 @@ import {
 import { useLanguage } from "../../../context/LanguageContext";
 import { useState } from "react";
 import { toast } from "sonner";
+import { Check, Lock } from "lucide-react";
 
 const ResumeCard = ({
   item,
@@ -24,6 +25,9 @@ const ResumeCard = ({
   isLocking,
   isDuplicating,
   isFavoriting,
+  isSelecting = false,
+  isSelected = false,
+  onToggleSelect,
   pageSize,
 }) => {
   const { t } = useLanguage();
@@ -48,34 +52,76 @@ const ResumeCard = ({
 
     onDelete?.(item);
   };
+  const handleToggleSelect = () => {
+    if (item.locked) {
+      setIsShaking(true);
+      toast.error("Unlock this resume before moving it to trash.");
+      return;
+    }
+
+    onToggleSelect?.(item);
+  };
+  const handleCardClick = isSelecting ? handleToggleSelect : handleEdit;
+  const selectedClass = isSelected ? "ring-1 ring-accent-500/70" : "";
+  const cardControls = isSelecting ? (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={isSelected}
+      aria-disabled={item.locked}
+      aria-label={`Select ${item.title}`}
+      title={item.locked ? "Locked resumes can't be moved to trash" : undefined}
+      onClick={(event) => {
+        event.stopPropagation();
+        handleToggleSelect();
+      }}
+      className={`absolute right-1 top-1 z-20 inline-flex h-4 w-4 items-center justify-center transition-colors cursor-pointer ${
+        isSelected
+          ? isDark
+            ? "bg-white text-black"
+            : "bg-black text-white"
+          : isDark
+            ? "border-zinc-700 bg-zinc-950/85 text-zinc-500"
+            : "border-slate-300 bg-white/90 text-slate-400"
+      } ${item.locked ? "opacity-60 cursor-not-allowed!" : ""}`}
+    >
+      {item.locked ? (
+        <Lock className="h-3 w-3" />
+      ) : isSelected ? (
+        <Check className="h-3 w-3" strokeWidth={3} />
+      ) : null}
+    </button>
+  ) : (
+    <ResumeCardActions
+      isDark={isDark}
+      isLocked={item.locked}
+      isLocking={isLocking}
+      isFavorite={item.favorite}
+      isFavoriting={isFavoriting}
+      isDuplicating={isDuplicating}
+      onFavorite={handleFavorite}
+      onEdit={handleEdit}
+      onRename={handleRename}
+      onDetails={handleDetails}
+      onDuplicate={handleDuplicate}
+      onLock={handleLock}
+      onDelete={handleDelete}
+    />
+  );
 
   if (viewMode === "list") {
     return (
       <article
-        className={`group relative grid overflow-hidden rounded-md border backdrop-blur-xl sm:grid-cols-2 cursor-pointer transition-opacity duration-150 ${isShaking ? "animate-resume-shake" : ""} ${isOpening ? "opacity-50" : ""} ${getInteractivePanelClass(isDark)}`}
+        className={`group relative grid overflow-hidden rounded-md border backdrop-blur-xl sm:grid-cols-2 cursor-pointer transition-opacity duration-150 ${isShaking ? "animate-resume-shake" : ""} ${isOpening ? "opacity-50" : ""} ${selectedClass} ${getInteractivePanelClass(isDark)}`}
         onAnimationEnd={() => setIsShaking(false)}
-        onClick={handleEdit}
+        onClick={handleCardClick}
       >
         <div
           className={`absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100 ${
             isDark ? "bg-accent-500/3" : "bg-accent-500/5"
           }`}
         />
-        <ResumeCardActions
-          isDark={isDark}
-          isLocked={item.locked}
-          isLocking={isLocking}
-          isFavorite={item.favorite}
-          isFavoriting={isFavoriting}
-          isDuplicating={isDuplicating}
-          onFavorite={handleFavorite}
-          onEdit={handleEdit}
-          onRename={handleRename}
-          onDetails={handleDetails}
-          onDuplicate={handleDuplicate}
-          onLock={handleLock}
-          onDelete={handleDelete}
-        />
+        {cardControls}
 
         <div className="relative flex flex-col justify-center p-4 sm:p-5">
           <div className="flex flex-wrap items-center gap-2">
@@ -121,30 +167,16 @@ const ResumeCard = ({
 
   return (
     <article
-      className={`group relative overflow-hidden rounded-md border backdrop-blur-xl hover:-translate-y-0.5 cursor-pointer transition-opacity duration-150 ${isShaking ? "animate-resume-shake" : ""} ${isOpening ? "opacity-50" : ""} ${getInteractivePanelClass(isDark)}`}
+      className={`group relative overflow-hidden rounded-md border backdrop-blur-xl hover:-translate-y-0.5 cursor-pointer transition-opacity duration-150 ${isShaking ? "animate-resume-shake" : ""} ${isOpening ? "opacity-50" : ""} ${selectedClass} ${getInteractivePanelClass(isDark)}`}
       onAnimationEnd={() => setIsShaking(false)}
-      onClick={handleEdit}
+      onClick={handleCardClick}
     >
       <div
         className={`absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100 ${
           isDark ? "bg-accent-500/3" : "bg-accent-500/5"
         }`}
       />
-      <ResumeCardActions
-        isDark={isDark}
-        isLocked={item.locked}
-        isLocking={isLocking}
-        isFavorite={item.favorite}
-        isFavoriting={isFavoriting}
-        isDuplicating={isDuplicating}
-        onFavorite={handleFavorite}
-        onEdit={handleEdit}
-        onRename={handleRename}
-        onDetails={handleDetails}
-        onDuplicate={handleDuplicate}
-        onLock={handleLock}
-        onDelete={handleDelete}
-      />
+      {cardControls}
       <div
         className={`relative flex h-67.5 items-start justify-center overflow-hidden px-6 pt-5 ${
           isDark ? "bg-zinc-950/60" : "bg-slate-50/80"

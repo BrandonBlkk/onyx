@@ -8,6 +8,8 @@ import ResumeCard from '../../components/dashboard/resumes/ResumeCard'
 import ResumeCardSkeleton from '../../components/dashboard/resumes/ResumeCardSkeleton'
 import ResumeDetailsDrawer from '../../components/dashboard/resumes/ResumeDetailsDrawer'
 import ResumeFormModal from '../../components/dashboard/resumes/ResumeFormModal'
+import ResumeSelectionBar from '../../components/dashboard/resumes/ResumeSelectionBar'
+import MoveToTrashDialog from '../../components/dashboard/resumes/MoveToTrashDialog'
 import ResumesToolbar from '../../components/dashboard/resumes/ResumesToolbar'
 import SectionHeader from '../../components/dashboard/resumes/SectionHeader'
 import PageContentTransition from '../../components/ui/PageContentTransition'
@@ -94,8 +96,14 @@ const Resumes = () => {
   const [lockingResumeId, setLockingResumeId] = useState(null)
   const [favoritingResumeId, setFavoritingResumeId] = useState(null)
   const [duplicatingResumeId, setDuplicatingResumeId] = useState(null)
+  const [isSelecting, setIsSelecting] = useState(false)
+  const [selectedResumeIds, setSelectedResumeIds] = useState(() => new Set())
+  const [isTrashDialogOpen, setIsTrashDialogOpen] = useState(false)
+  const [isMovingToTrash, setIsMovingToTrash] = useState(false)
   const [detailsResume, setDetailsResume] = useState(null)
   const normalizedSearchQuery = searchQuery.trim()
+  const selectableResumes = resumeItems.filter((item) => !item.locked)
+  const selectedResumes = selectableResumes.filter((item) => selectedResumeIds.has(item.id))
 
   useEffect(() => {
     if (!token) {
@@ -555,6 +563,88 @@ const Resumes = () => {
     }
   }
 
+  const exitSelecting = () => {
+    setIsSelecting(false)
+    setSelectedResumeIds(new Set())
+    setIsTrashDialogOpen(false)
+  }
+
+  const toggleResumeSelection = (resume) => {
+    setSelectedResumeIds((current) => {
+      const next = new Set(current)
+      if (next.has(resume.id)) {
+        next.delete(resume.id)
+      } else {
+        next.add(resume.id)
+      }
+      return next
+    })
+  }
+
+  const toggleSelectAll = () => {
+    setSelectedResumeIds(
+      selectedResumes.length === selectableResumes.length
+        ? new Set()
+        : new Set(selectableResumes.map((item) => item.id))
+    )
+  }
+
+  const handleBulkMoveToTrash = async () => {
+    if (!token) {
+      toast.error('Please sign in before deleting resumes.')
+      return
+    }
+
+    if (!selectedResumes.length || isMovingToTrash) {
+      return
+    }
+
+    try {
+      setIsMovingToTrash(true)
+
+      const response = await fetch('/onyx/api/v1/resumes/bulk-delete', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ ids: selectedResumes.map((item) => item.id) }),
+      })
+
+      const data = await response.json().catch(() => ({}))
+
+      if (!response.ok || !Array.isArray(data.deletedIds)) {
+        throw new Error(data.message || 'Unable to move resumes to trash right now.')
+      }
+
+      const removedIds = new Set([...data.deletedIds, ...(data.notFoundIds || [])])
+      const lockedIds = new Set(data.lockedIds || [])
+      const deletedCount = data.deletedIds.length
+
+      setResumeItems((current) =>
+        current
+          .filter((item) => !removedIds.has(item.id))
+          .map((item) => (lockedIds.has(item.id) ? { ...item, locked: true } : item))
+      )
+      setDetailsResume((current) => (current && removedIds.has(current.id) ? null : current))
+
+      if (deletedCount) {
+        toast.success(`${deletedCount} resume${deletedCount === 1 ? '' : 's'} moved to trash.`)
+      }
+
+      if (lockedIds.size) {
+        toast.error(`${lockedIds.size} locked resume${lockedIds.size === 1 ? ' was' : 's were'} skipped. Unlock to move ${lockedIds.size === 1 ? 'it' : 'them'} to trash.`)
+      }
+
+      exitSelecting()
+    } catch (error) {
+      setIsTrashDialogOpen(false)
+      toast.error(error.message || 'Unable to move resumes to trash right now.')
+    } finally {
+      setIsMovingToTrash(false)
+    }
+  }
+
   const resumeListMessage =
     resumeLoadError ||
     (!resumeItems.length
@@ -636,11 +726,27 @@ const Resumes = () => {
             </section>
 
             <section className="mt-5 pb-6">
-              <SectionHeader
-                isDark={isDark}
-                eyebrow="Saved resumes"
-                title="Continue editing the versions already in your library."
-              />
+              <div className="flex flex-wrap items-end justify-between gap-x-3">
+                <SectionHeader
+                  isDark={isDark}
+                  eyebrow="Saved resumes"
+                  title="Continue editing the versions already in your library."
+                />
+                {!isLoadingResumes && resumeItems.length ? (
+                  <div className="mb-3">
+                    <ResumeSelectionBar
+                      isDark={isDark}
+                      isSelecting={isSelecting}
+                      selectedCount={selectedResumes.length}
+                      selectableCount={selectableResumes.length}
+                      onStart={() => setIsSelecting(true)}
+                      onToggleAll={toggleSelectAll}
+                      onCancel={exitSelecting}
+                      onMoveToTrash={() => setIsTrashDialogOpen(true)}
+                    />
+                  </div>
+                ) : null}
+              </div>
 
               <AnimatePresence initial={false} mode="wait">
                 <motion.div
@@ -684,6 +790,9 @@ const Resumes = () => {
                         onLock={handleLockResume}
                         isLocking={lockingResumeId === resume.id}
                         onDelete={handleDeleteResume}
+                        isSelecting={isSelecting}
+                        isSelected={selectedResumeIds.has(resume.id)}
+                        onToggleSelect={toggleResumeSelection}
                         pageSize={preferences.pageSize}
                       />
                     ))
@@ -718,6 +827,18 @@ const Resumes = () => {
             isDark={isDark}
             pageSize={preferences.pageSize}
             onClose={closeResumeDetails}
+          />
+        ) : null}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isTrashDialogOpen && selectedResumes.length ? (
+          <MoveToTrashDialog
+            isDark={isDark}
+            resumes={selectedResumes}
+            isSubmitting={isMovingToTrash}
+            onCancel={() => setIsTrashDialogOpen(false)}
+            onConfirm={handleBulkMoveToTrash}
           />
         ) : null}
       </AnimatePresence>
