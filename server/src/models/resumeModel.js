@@ -32,6 +32,10 @@ const resumeSchema = new mongoose.Schema(
             type: mongoose.Schema.Types.Mixed,
             default: () => ({}),
         },
+        deletedAt: {
+            type: Date,
+            default: null,
+        },
     },
     {
         timestamps: true,

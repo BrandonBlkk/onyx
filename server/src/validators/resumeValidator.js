@@ -42,4 +42,27 @@ const validateResumeContent = (content) => {
     return { value: content }
 }
 
-export { validateFavoriteState, validateResumeContent }
+const MAX_BULK_RESUMES = 100
+const objectIdPattern = /^[a-f\d]{24}$/i
+
+const validateBulkResumeIds = (input = {}) => {
+    const { ids } = input ?? {}
+
+    if (!Array.isArray(ids) || !ids.length) {
+        return { error: 'Select at least one resume' }
+    }
+
+    if (!ids.every((id) => typeof id === 'string' && objectIdPattern.test(id))) {
+        return { error: 'Invalid resume id' }
+    }
+
+    const uniqueIds = [...new Set(ids)]
+
+    if (uniqueIds.length > MAX_BULK_RESUMES) {
+        return { error: `Select up to ${MAX_BULK_RESUMES} resumes at a time` }
+    }
+
+    return { value: { ids: uniqueIds } }
+}
+
+export { validateBulkResumeIds, validateFavoriteState, validateResumeContent }
